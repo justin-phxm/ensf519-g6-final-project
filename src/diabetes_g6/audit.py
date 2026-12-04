@@ -14,7 +14,9 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import train_test_split
  
-from diabetes_g6.data import IDENTIFIER_COLUMNS, LEAKAGE_COLUMNS, MASKABLE_COLUMNS, TARGET
+from diabetes_g6.data import (
+    CLINICAL_CONTEXT, DERIVED_COLUMNS, IDENTIFIER_COLUMNS, LEAKAGE_COLUMNS, MASKABLE_COLUMNS, TARGET,
+)
  
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CSV = ROOT / "data" / "raw" / "diabetes_large_dataset.csv"
@@ -25,18 +27,6 @@ COMPOSITE_SCORES = [
     "chronic_condition_count", "overall_health_score",
     "physical_health_score", "quality_of_life_score",
 ]
-# Computed from the measurements we mask, so they would reveal hidden values.
-RISK_SCORES = [
-    "cardiovascular_risk_score", "metabolic_risk_score", "obesity_risk_score",
-    "hypertension_risk_score", "kidney_risk_score",
-]
-DERIVED = [
-    "bmi_category", "age_group", "obesity_diagnosis", "hypertension",
-    "hypertension_status", "kidney_disease_status", "proteinuria_status",
-    "hyperlipidemia", "metabolic_syndrome", "cholesterol_hdl_ratio",
-    "non_hdl_cholesterol", "waist_to_hip_ratio", "body_surface_area","resting_metabolic_rate"
-]
- 
 # (actual, expected) pairs that should be equal if one column is computed from others.
 FORMULAS = {
     "bmi = weight / height^2": (lambda d: (d.bmi, d.weight_kg / (d.height_cm / 100) ** 2), 0.05),
@@ -110,10 +100,10 @@ def main() -> None:
     # 4. Leakage ablation
     original_leak = set(LEAKAGE_COLUMNS) - set(COMPOSITE_SCORES)
     base = [c for c in df.columns if c not in IDENTIFIER_COLUMNS | original_leak | {TARGET}]
-    removed = set(COMPOSITE_SCORES) | set(RISK_SCORES) | set(DERIVED)
+    removed = set(COMPOSITE_SCORES) | DERIVED_COLUMNS
     clean = [c for c in base if c not in removed]
     clinical = [c for c in clean if c in MASKABLE_COLUMNS]
-    context = [c for c in ("age", "sex") if c in df.columns]
+    context = [c for c in df.columns if c in CLINICAL_CONTEXT]
  
     def auc(cols: list[str]) -> float:
         X = df[cols].copy()
