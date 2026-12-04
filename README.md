@@ -35,7 +35,9 @@ The [Kaggle Diabetes dataset](https://www.kaggle.com/datasets/datascikhan/diabet
 7d5244a465ee15c120b06fb79c7ed800f7bf0343272dae3d6b58979e5bc9693c
 ```
 
-There are 97,980 labeled rows, of which 27,407 (28.0%) are positive for `diabetes_status`. With the default seed, the train, validation, and test counts are 58,788, 19,596, and 19,596. The pipeline excludes identifiers and potential diagnosis proxies, fits preprocessing on training rows, and checks for patient or record overlap. The default split yields 368 encoded columns and 61 eligible numeric clinical fields.
+There are 97,980 labeled rows, of which 27,407 (28.0%) are positive for `diabetes_status`. With the default seed, the train, validation, and test counts are 58,788, 19,596, and 19,596. The experiment follows the data audit's clinical feature set. It keeps age, sex, and 55 numeric clinical measurements after excluding identifiers, diagnosis proxies, composite scores, and derived measurements flagged by the audit. This yields 58 encoded columns. Preprocessing fits on training rows, and the split checks for patient or record overlap.
+
+To regenerate the exploratory missingness, formula, and leakage-ablation tables after downloading the CSV, run `uv run --locked python -m diabetes_g6.audit`. Its gradient-boosting scores document the feature audit. The three neural networks use the notebook's shared train, validation, and test split.
 
 Natural missing values are imputed and flagged for the two mask-aware models. Synthetic masking hides only eligible observed measurements and zero-fills them for every model. The two mask-aware models train at 20% added missingness. The autoencoder first reconstructs hidden values, then fine-tunes the encoder with a binary classifier. The baseline receives no training augmentation. Held-out results compare shared masks at 0%, 10%, 20%, and 40% over three fixed seeds. Recall and F1 use a threshold of 0.5.
 
@@ -50,7 +52,7 @@ Natural missing values are imputed and flagged for the two mask-aware models. Sy
 | `test_metrics.csv`, `metrics_summary.csv` | Raw scores per mask draw and their means and standard deviations |
 | `main_table.csv`, `results_rows.tex`, `robustness.pdf` | Main comparison table and held-out AP figure |
 
-Compile [report/conference_101719.tex](report/conference_101719.tex) from within `report/`, for example with `latexmk -pdf conference_101719.tex`. It reads the table and figures from `../outputs/final/` when available. If your full run uses a different directory, update `\evidencedir` in the report. Replace the pending interpretation, TA feedback, and contribution text before submitting. Check that the main report, including figures and tables, fits within four pages.
+Compile [report/ENSF519_FinalReport.tex](report/ENSF519_FinalReport.tex) from within `report/`, for example with `latexmk -pdf ENSF519_FinalReport.tex`. It reads the table and figures from `../outputs/final/` when available. If your full run uses a different directory, update `\evidencedir` in the report. Replace the pending interpretation, TA feedback, and contribution text before submitting. Check that the main report, including figures and tables, fits within four pages.
 
 ## Manual D2L ZIP checklist
 
