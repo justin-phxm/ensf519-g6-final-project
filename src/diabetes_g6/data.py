@@ -40,7 +40,7 @@ LEAKAGE_COLUMNS = {
     "medication_adherence_percent", "metabolic_syndrome",
     "cardiovascular_risk_score", "metabolic_risk_score", "obesity_risk_score",
     "hypertension_risk_score", "kidney_risk_score", "overall_health_score",
-    "physical_health_score", "chronic_condition_count",
+    "physical_health_score", "chronic_condition_count", "quality_of_life_score"
 }
 
 # Clinical measurements to mask in the robustness experiments. Names absent
@@ -51,21 +51,39 @@ MASKABLE_COLUMNS = {
     "fasting_glucose_mg_dl", "random_glucose_mg_dl",
     "post_meal_glucose_mg_dl", "two_hour_glucose_mg_dl",
     "glucose_variability", "hba1c_percent",
-    "estimated_average_glucose_mg_dl", "fasting_insulin_uIU_ml",
-    "c_peptide_ng_ml", "insulin_resistance_index", "systolic_bp",
-    "diastolic_bp", "pulse_pressure", "mean_arterial_pressure",
+    "fasting_insulin_uIU_ml",
+    "c_peptide_ng_ml", "systolic_bp",
+    "diastolic_bp", 
     "heart_rate", "resting_heart_rate", "total_cholesterol_mg_dl",
-    "ldl_mg_dl", "hdl_mg_dl", "triglycerides_mg_dl", "vldl_mg_dl",
+    "ldl_mg_dl", "hdl_mg_dl", "triglycerides_mg_dl",
     "creatinine_mg_dl", "bun_mg_dl", "egfr_ml_min_1_73m2",
     "urine_albumin_mg_g", "urine_albumin_creatinine_ratio",
     "alt_u_l", "ast_u_l", "alp_u_l", "bilirubin_mg_dl",
     "albumin_g_dl", "total_protein_g_dl", "ggt_u_l",
-    "hemoglobin_g_dl", "hematocrit_percent", "rbc_count", "wbc_count",
+    "hemoglobin_g_dl", "rbc_count", "wbc_count",
     "platelet_count", "mcv_fl", "mch_pg", "mchc_g_dl",
     "neutrophil_percent", "lymphocyte_percent", "sodium_mmol_l",
     "potassium_mmol_l", "chloride_mmol_l", "calcium_mg_dl",
     "magnesium_mg_dl", "vitamin_d_ng_ml", "vitamin_b12_pg_ml",
     "folate_ng_ml", "uric_acid_mg_dl", "iron_ug_dl", "ferritin_ng_ml",
+}
+
+DERIVED_COLUMNS = {
+    "bmi_category", "age_group", "obesity_diagnosis", "hypertension",
+    "hypertension_status", "kidney_disease_status", "proteinuria_status",
+    "hyperlipidemia", "metabolic_syndrome", "cholesterol_hdl_ratio",
+    "non_hdl_cholesterol", "waist_to_hip_ratio", "body_surface_area",
+    "resting_metabolic_rate", "cardiovascular_risk_score",
+    "metabolic_risk_score", "obesity_risk_score",
+    "hypertension_risk_score", "kidney_risk_score",
+
+    # Features derived from other clinical measurements
+    "pulse_pressure",
+    "mean_arterial_pressure",
+    "vldl_mg_dl",
+    "insulin_resistance_index",
+    "estimated_average_glucose_mg_dl",
+    "hematocrit_percent",
 }
 
 
