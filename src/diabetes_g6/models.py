@@ -18,8 +18,7 @@ class MaskedFeatureMLP(nn.Module):
         self.network = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-        x_masked = x.masked_fill(mask.bool(), 0.0)
-        return self.network(torch.cat([x_masked, mask.to(x.dtype)], dim=1)).squeeze(1)
+        return self.network(torch.cat([x, mask.to(x.dtype)], dim=1)).squeeze(1)
 
 
 class BaselineMLP(nn.Module):
@@ -36,12 +35,11 @@ class BaselineMLP(nn.Module):
         self.network = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-        x_masked = x.masked_fill(mask.bool(), 0.0)
-        return self.network(x_masked).squeeze(1)
+        return self.network(x).squeeze(1)
 
 
 class DenoisingAutoencoderClassifier(nn.Module):
-    """Reconstruct masked inputs, then classify the completed feature vector."""
+    """Pretrain with masked reconstruction, then classify from the encoder."""
 
     def __init__(self, input_dim: int, latent_dim: int = 64, dropout: float = 0.1):
         super().__init__()
@@ -54,13 +52,14 @@ class DenoisingAutoencoderClassifier(nn.Module):
             nn.Linear(128, 256), nn.ReLU(), nn.Linear(256, input_dim),
         )
         self.classifier = nn.Sequential(
-            nn.Linear(input_dim, 128), nn.ReLU(), nn.Dropout(dropout), nn.Linear(128, 1),
+            nn.Linear(latent_dim, 128), nn.ReLU(), nn.Dropout(dropout), nn.Linear(128, 1),
         )
 
-    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        x_masked = x.masked_fill(mask.bool(), 0.0)
-        encoded = self.encoder(torch.cat([x_masked, mask.to(x.dtype)], dim=1))
-        reconstruction = self.decoder(encoded)
-        completed = torch.where(mask.bool(), reconstruction, x_masked)
-        logits = self.classifier(completed).squeeze(1)
-        return logits, reconstruction
+    def encode(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        return self.encoder(torch.cat([x, mask.to(x.dtype)], dim=1))
+
+    def reconstruct(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        return self.decoder(self.encode(x, mask))
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        return self.classifier(self.encode(x, mask)).squeeze(1)
