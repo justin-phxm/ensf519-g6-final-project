@@ -5,12 +5,16 @@ description = "Robust diabetes classification from incomplete clinical data"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "kagglehub>=0.3,<1",
+    "joblib>=1.4,<2",
+    "matplotlib>=3.9,<4",
     "numpy>=1.26,<3",
     "pandas>=2.2,<3",
     "scikit-learn>=1.5,<2",
     "torch>=2.6,<3",
 ]
+
+[dependency-groups]
+dev = ["jupyterlab>=4,<5"]
 
 [project.scripts]
 diabetes-train = "diabetes_g6.train:main"
