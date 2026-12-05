@@ -1,6 +1,5 @@
 """Reproducible data audit for the Group 6 diabetes dataset.
  
-Run from the repo root:  uv run python -m diabetes_g6.audit
 Prints each finding and writes CSV tables to outputs/audit_*.csv.
 """
 from __future__ import annotations

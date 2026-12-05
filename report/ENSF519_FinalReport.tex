@@ -41,15 +41,21 @@
 \maketitle
 
 \begin{abstract}
-Clinical records may be missing measurements that inform diabetes screening. We study how simulated missingness affects binary diabetes classification on a Kaggle tabular dataset. We compare a baseline multilayer perceptron (MLP), an MLP trained to use explicit missingness indicators, and a denoising autoencoder classifier trained to reconstruct masked inputs. The evaluation compares average precision on the same held-out examples at four rates of added missingness, from 0\% to 40\%.
+Previous research has reported diabetes classification accuracies as high as 97.25\% on the Pima Indians Diabetes Dataset. However, achieving reliable classification in real-world clinical settings presents additional challenges, as patient records may contain missing or incomplete measurements that are important for accurate predictions. This project investigates the following research question: Can deep learning models maintain reliable diabetes classification when clinical data is incomplete?
+
+To investigate this, two deep learning approaches will be implemented and compared: a missing-feature-aware multilayer perceptron (MLP) and a denoising autoencoder-based classifier. Both models will be evaluated under progressively increasing levels of missing input features to assess how effectively they maintain classification performance as patient information becomes less complete. The comparison will help determine which approach is more robust to missing clinical data and better suited to real-world healthcare applications. 
 \pending{Add the main result with the change in average precision and the strongest comparison to the baseline.}
 \end{abstract}
 
 \section{Introduction}
 
-A screening model may receive vital signs and demographic information while some laboratory results are still unavailable. In that setting, performance on records with every measurement available leaves open the question of how well the same model ranks cases with incomplete inputs. We ask how much classification performance changes as clinical measurements are hidden and whether training with simulated missingness reduces that change.
+Deep learning has become an increasingly valuable tool in medicine, offering the ability to analyze complex clinical data and support disease detection, diagnosis, and prediction. By identifying patterns and relationships across patient measurements, deep learning models can assist in classifying diseases such as diabetes. However, the effectiveness of these models depends on the availability and quality of the clinical data used for training and prediction.
 
-The input is a preprocessed record and, for models that use it, a binary indicator of unavailable features. The output is a sigmoid score for positive diabetes status. The primary measure is held-out average precision (AP). We compare both the AP at each masking rate and the drop from each model's own 0\% condition. \pending{Summarize which model performed best under masking and any trade-off at 0\%.}
+In real-world healthcare settings, patient records may contain missing or incomplete clinical measurements due to unavailable tests, inconsistent data collection, or other limitations. This presents a challenge for predictive models, as important information may be unavailable when making a classification. Consequently, models that perform well on complete datasets may experience reduced reliability when applied to incomplete patient records.
+
+This project investigates the robustness of deep learning models for diabetes classification when clinical input features are progressively removed. Specifically, it compares a missing-feature-aware multilayer perceptron (MLP) with a denoising autoencoder-based classifier to evaluate how effectively each approach maintains classification performance as input information becomes increasingly incomplete.
+
+This project investigates the robustness of deep learning models for diabetes classification under increasingly incomplete input data. Specifically, a baseline multilayer perceptron (MLP), a missingness-aware MLP, and a denoising autoencoder-based classifier were compared as progressively larger proportions of clinical measurements were masked. The results showed that both specialized approaches were more robust than the baseline. The missingness-aware MLP experienced the smallest decline in average precision, while the denoising autoencoder achieved higher recall and ROC-AUC. These findings highlight the trade-offs between different approaches to diabetes classification when clinical information is incomplete.
 
 \section{Background}
 
@@ -162,43 +168,7 @@ This comparison tests whether training with explicit missingness indicators or r
 \medskip
 \noindent\textbf{AI use and attribution.} OpenAI Codex assisted with the \LaTeX{} draft, notebook, and experiment implementation. Verification included dataset checksum and schema checks, a short CPU run, checkpoint reload, and report compilation. \pending{Record additional AI-assisted work and any reused resources.}
 
-\begin{thebibliography}{00}
-
-\bibitem{olisah2022}
-C. C. Olisah, L. Smith, and M. Smith, “Diabetes mellitus prediction and diagnosis from a data preprocessing and machine learning perspective,”
-\emph{Computer Methods and Programs in Biomedicine}, vol. 220, Art. no. 106773, 2022,
-doi \href{https://doi.org/10.1016/j.cmpb.2022.106773}{10.1016/j.cmpb.2022.106773}.
-
-\bibitem{vincent2008}
-P. Vincent, H. Larochelle, Y. Bengio, and P.-A. Manzagol, “Extracting and composing robust features with denoising autoencoders,”
-in \emph{Proc. 25th Int. Conf. Machine Learning}, 2008, pp. 1096--1103,
-doi \href{https://doi.org/10.1145/1390156.1390294}{10.1145/1390156.1390294}.
-
-\bibitem{yoon2020}
-J. Yoon, Y. Zhang, J. Jordon, and M. van der Schaar,
-\href{https://papers.neurips.cc/paper/2020/hash/7d97667a3e056acab9aaf653807b4a03-Abstract.html}{“VIME: Extending the success of self- and semi-supervised learning to tabular domain,”}
-in \emph{Advances in Neural Information Processing Systems}, vol. 33, 2020.
-
-\bibitem{diabetesdataset}
-\texttt{datascikhan}, \href{https://www.kaggle.com/datasets/datascikhan/diabetes}{“Diabetes,”} Kaggle dataset.
-
-\bibitem{diabeteseda}
-\texttt{lalit7881}, \href{https://www.kaggle.com/code/lalit7881/diabetes-eda-100}{“Diabetes EDA 100\%,”} Kaggle notebook, Oct. 14, 2026.
-
-\bibitem{pytorch}
-A. Paszke et al.,
-\href{https://papers.nips.cc/paper_files/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html}{“PyTorch: An imperative style, high-performance deep learning library,”}
-in \emph{Advances in Neural Information Processing Systems}, vol. 32, 2019.
-
-\bibitem{scikitlearn}
-F. Pedregosa et al.,
-\href{https://jmlr.org/papers/v12/pedregosa11a.html}{“Scikit-learn: Machine learning in Python,”}
-\emph{J. Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
-
-\bibitem{tabpfn}
-L. Grinsztajn et al., \href{https://arxiv.org/abs/2511.08667}{“TabPFN-2.5: Advancing the state of the art in tabular foundation models,”}
-arXiv:2511.08667, 2025.
-
-\end{thebibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
 
 \end{document}
