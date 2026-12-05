@@ -5,19 +5,15 @@
 \usepackage{graphicx}
 \usepackage[hidelinks]{hyperref}
 
-\newcommand{\pending}[1]{\textbf{[Pending: #1]}}
-\newcommand{\missingresult}{\textemdash}
 \providecommand{\evidencedir}{../outputs/final}
 \InputIfFileExists{\evidencedir/results_rows.tex}{}{}
 \providecommand{\experimentresults}{%
-  Baseline MLP & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult \\
-  Missingness-aware MLP & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult \\
-  Denoising autoencoder & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult & \missingresult \\
+  Baseline MLP & -- & -- & -- & -- & -- & -- & -- \\
+  Missingness-aware MLP & -- & -- & -- & -- & -- & -- & -- \\
+  Denoising autoencoder & -- & -- & -- & -- & -- & -- & -- \\
 }
 
 \begin{document}
-
-% Keep captions, table text, and references at the course's 10 pt minimum.
 \let\small\normalsize
 \let\footnotesize\normalsize
 
@@ -26,81 +22,55 @@
 
 \author{
 \IEEEauthorblockN{Burton Jong}
-\IEEEauthorblockA{30179372}
 \and
 \IEEEauthorblockN{Braden Huang}
-\IEEEauthorblockA{30171050}
 \and
 \IEEEauthorblockN{Justin Pham}
-\IEEEauthorblockA{30139323}
 \and
 \IEEEauthorblockN{Josh Jipp}
-\IEEEauthorblockA{\pending{UCID}}
 }
 
 \maketitle
 
 \begin{abstract}
-Previous research has reported diabetes classification accuracies as high as 97.25\% on the Pima Indians Diabetes Dataset. However, achieving reliable classification in real-world clinical settings presents additional challenges, as patient records may contain missing or incomplete measurements that are important for accurate predictions. This project investigates the following research question: Can deep learning models maintain reliable diabetes classification when clinical data is incomplete?
-
-To investigate this, two deep learning approaches will be implemented and compared: a missing-feature-aware multilayer perceptron (MLP) and a denoising autoencoder-based classifier. Both models will be evaluated under progressively increasing levels of missing input features to assess how effectively they maintain classification performance as patient information becomes less complete. The comparison will help determine which approach is more robust to missing clinical data and better suited to real-world healthcare applications. 
-\pending{Add the main result with the change in average precision and the strongest comparison to the baseline.}
+Clinical screening records may lack measurements used to classify diabetes. We compare a baseline multilayer perceptron (MLP), a missingness-aware MLP, and a denoising autoencoder classifier on a 100,000-row Kaggle dataset. On the held-out set, average precision (AP) was similar across models. At 40\% simulated missingness, the missingness-aware MLP had the smallest AP drop from its 0\% condition (0.0023 versus 0.0056 for the baseline), while the autoencoder achieved higher recall at a fixed 0.5 threshold. These results support further validation, not clinical deployment: the dataset's label provenance and the realism of independent masking remain uncertain.
 \end{abstract}
 
 \section{Introduction}
-
 Deep learning has become an increasingly valuable tool in medicine, offering the ability to analyze complex clinical data and support disease detection, diagnosis, and prediction. By identifying patterns and relationships across patient measurements, deep learning models can assist in classifying diseases such as diabetes. However, the effectiveness of these models depends on the availability and quality of the clinical data used for training and prediction.
 
 In real-world healthcare settings, patient records may contain missing or incomplete clinical measurements due to unavailable tests, inconsistent data collection, or other limitations. This presents a challenge for predictive models, as important information may be unavailable when making a classification. Consequently, models that perform well on complete datasets may experience reduced reliability when applied to incomplete patient records.
 
-This project investigates the robustness of deep learning models for diabetes classification when clinical input features are progressively removed. Specifically, it compares a missing-feature-aware multilayer perceptron (MLP) with a denoising autoencoder-based classifier to evaluate how effectively each approach maintains classification performance as input information becomes increasingly incomplete.
+This project investigates the robustness of deep learning models for diabetes classification under increasingly incomplete input data. Specifically, it compares a baseline multilayer perceptron (MLP), a missingness-aware MLP, and a denoising autoencoder-based classifier to evaluate how effectively each approach maintains classification performance as clinical measurements are progressively masked.
 
-This project investigates the robustness of deep learning models for diabetes classification under increasingly incomplete input data. Specifically, a baseline multilayer perceptron (MLP), a missingness-aware MLP, and a denoising autoencoder-based classifier were compared as progressively larger proportions of clinical measurements were masked. The results showed that both specialized approaches were more robust than the baseline. The missingness-aware MLP experienced the smallest decline in average precision, while the denoising autoencoder achieved higher recall and ROC-AUC. These findings highlight the trade-offs between different approaches to diabetes classification when clinical information is incomplete.
+The input to each model is a preprocessed patient record, and the output is a prediction score for the binary \texttt{diabetes\_status} label. Held-out average precision (AP) is used as the primary evaluation metric across four masking rates, with additional attention to the change in AP from the 0\% masking condition. Although AP remained relatively similar across models, missingness-aware training reduced the performance decline at higher masking rates. The denoising autoencoder also achieved higher recall, highlighting a potential trade-off when prioritizing the identification of positive cases in diabetes screening.
 
 \section{Background}
-
-Olisah et al.\ used feature selection and missing-value imputation before training diabetes classifiers, including a neural network, on the Pima and LMCH datasets \cite{olisah2022}. Their reported Pima test accuracy concerns a different population, set of predictors, and evaluation protocol. Our comparison measures performance degradation as measurements are withheld on a separate dataset.
-
-Vincent et al.\ trained denoising autoencoders to recover inputs from corrupted versions, motivating our reconstruction pretraining \cite{vincent2008}. Yoon et al.\ adapted this idea to tabular data in VIME by predicting the corruption mask alongside reconstructing the original features \cite{yoon2020}. We use a known mask as input when training the missingness-aware models and compare direct supervised learning with reconstruction-based learning.
+Olisah et al. describe preprocessing and missing-value imputation before diabetes classification, including neural-network models on the Pima and LMCH datasets \cite{olisah2022}. This prior work motivates the screening task; it is not our data source. Our experiment uses the separate, larger Kaggle dataset described below, with a different population, predictor set, and evaluation protocol. Vincent et al. introduced denoising autoencoders trained to reconstruct corrupted inputs, motivating our reconstruction phase \cite{vincent2008}. Yoon et al.'s VIME learns tabular representations by reconstructing corrupted features and estimating their corruption mask \cite{yoon2020}. We compare supervised learning with a mask indicator and reconstruction-based learning under a shared missingness evaluation.
 
 \section{Data}
+We use \texttt{diabetes\_large\_dataset.csv} from the Kaggle Diabetes dataset \cite{diabetesdataset}. The file contains 100,000 rows and 209 columns of demographic, lifestyle, and clinical variables. We predict binary \texttt{diabetes\_status}; 97,980 rows have valid labels, of which 27,407 (28.0\%) are positive. We exclude the 2,020 rows with missing or nonbinary labels.
 
-The experiments use \texttt{diabetes\_large\_dataset.csv} from Kaggle \cite{diabetesdataset,diabeteseda}. The verified file has 100{,}000 rows and 209 columns of demographics, lifestyle variables, and clinical measurements. We classify the binary \texttt{diabetes\_status} label. Of 97{,}980 labeled rows, 27{,}407 (28.0\%) are positive. We exclude the 2{,}020 rows without a valid label.
-
-The three models use the same stratified 60/20/20 training, validation, and test split. The split checks that repeated patients and exact predictor duplicates stay together. We retain age, sex, and clinical measurements after excluding identifiers, diagnosis and treatment proxies, composite scores, and derived fields flagged by the exploratory audit. Raw and derived measurements can otherwise reveal what the mask hides. The audit's findings informed feature selection on this dataset, so the test split measures held-out record performance under the chosen feature policy. Training data determine constant and empty fields, binary copies of the label, numeric median and scaling statistics, and categorical modes and one-hot categories. Unknown categories are encoded as all zeros. The default split contains 58{,}788 training, 19{,}596 validation, and 19{,}596 test rows, with 58 encoded features and 55 numeric clinical fields eligible for masking.
+The split is stratified into 58,788 training, 19,596 validation, and 19,596 test rows. No repeated patient IDs or exact duplicate predictor records were found, so the split used stratified random partitions; the code checks that any detected duplicate groups cannot cross partitions. Identifiers, the target, and prespecified diagnosis, treatment, complication, and derived risk-score fields are excluded. Numeric medians, scaling statistics, categorical modes, and one-hot categories are fit on training rows only. The resulting input has 367 encoded features, including 55 numeric clinical measurements eligible for simulated masking. We remove constant fields and any binary predictor that exactly copies the label in the training split; none were found in this run.
 
 \section{Methods}
+\subsection{Masking and models}
+We track natural missingness and independently hide originally observed values in eligible numeric measurements. Hidden values are set to zero after standardization; the mask-aware models receive an indicator for unavailable values. Natural missing values are imputed and flagged. The 0\% condition adds no synthetic masking.
 
-\subsection{Masking clinical measurements}
+All networks are implemented from scratch in PyTorch, with scikit-learn used for preprocessing and metrics \cite{pytorch,scikitlearn}. The baseline MLP and missingness-aware MLP each use two hidden layers (256 and 128 units), ReLU, and 0.2 dropout. The baseline is trained on unmasked inputs without a mask-indicator channel or masking augmentation. At evaluation it receives the same zero-filled test inputs as the other models. The missingness-aware MLP receives the concatenated input and mask, and is trained with 20\% independent feature masking.
 
-Let $x$ denote the imputed, encoded input. We track natural missingness separately and randomly hide originally observed values in eligible numeric clinical fields. The input $\widetilde{x}$ replaces synthetically hidden entries with zero. The indicator $m$ flags natural and synthetic missingness. Natural missingness retains the imputed value, and the 0\% condition adds no synthetic masking.
+The denoising autoencoder concatenates the 367 inputs and mask indicators, then encodes them through 256 ReLU units with 0.1 dropout, 128 ReLU units, and a 64-unit ReLU representation. Its decoder uses 128 and 256 ReLU units followed by a linear 367-unit output. During pretraining, mean squared error is calculated only on synthetically hidden entries. We select the encoder and decoder by validation reconstruction loss, freeze the decoder, and fine-tune the encoder with a 64-to-128 ReLU classifier head, 0.1 dropout, and one output logit using binary cross-entropy with logits.
 
-\subsection{Baseline and missingness-aware MLPs}
+\subsection{Training and evaluation}
+We use AdamW with learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 512, seed 42, and early stopping with patience five. Maximum training budgets are 30 classification epochs and 10 reconstruction epochs. Checkpoints are selected by validation AP averaged over the four masking rates. Training used Apple MPS. The selected epochs were 2 for the baseline, 3 for the missingness-aware MLP, and 10 reconstruction plus 2 classification epochs for the autoencoder.
 
-Both MLPs use two hidden layers of widths 256 and 128, with ReLU activations and dropout of 0.2. The baseline trains on preprocessed inputs without synthetic masking. At test time it receives the same zero-filled inputs as the other models. The missingness-aware MLP trains on corrupted inputs and takes the concatenation $[\widetilde{x},m]$ so it can distinguish a zeroed measurement from an observed value of zero. Both models are initialized from scratch in PyTorch and use binary cross-entropy with logits.
-
-\subsection{Denoising autoencoder classifier}
-
-The encoder maps $[\widetilde{x},m]$ through hidden layers of widths 256 and 128 into a 64-dimensional representation. The decoder uses widths 128 and 256 and projects back to the input width. The networks use ReLU activations and a linear reconstruction output, with dropout of 0.1 after the first encoder layer and the classifier's 128-unit hidden layer. Pretraining minimizes mean squared error only on artificially hidden entries. We restore the lowest-validation-loss encoder and decoder, freeze the decoder, and fine-tune the encoder with a classification head on its representation using binary cross-entropy with logits.
-
-\subsection{Training and reproducibility}
-
-We implement all three models from scratch in PyTorch \cite{pytorch} and use scikit-learn for preprocessing and metrics \cite{scikitlearn}. The training recipe uses AdamW, learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 512, seed 42, and a training mask probability of 0.20 for both mask-aware models. We allow up to 10 reconstruction epochs and 30 classification epochs, with early-stopping patience of five epochs. Classification checkpoint selection maximizes mean validation average precision across the four masking rates. Assignment 1 informed the MLP and tensor checks, and Assignment 4 informed the validation and reporting workflow. \pending{Report the actual training device and selected epochs.}
+Because 28.0\% of labeled examples are positive, AP is our primary measure of precision--recall performance; ROC-AUC gives a complementary ranking measure, while recall and F1 describe thresholded positive-class performance. We use the no-augmentation MLP as the neural baseline. All models use the same held-out rows and masks at 0\%, 10\%, 20\%, and 40\% missingness, averaged across three fixed test-mask seeds. Recall and F1 use a fixed sigmoid threshold of 0.5. The AP drop is mean AP at 0\% minus mean AP at 40\%.
 
 \section{Experiments and Results}
-
-\subsection{Evaluation protocol}
-
-We use the same held-out rows and evaluation masks for all three models at 0\%, 10\%, 20\%, and 40\% added missingness. Each observed eligible field is hidden independently with the stated probability. Three fixed test mask seeds are independent of training. Their variation characterizes sensitivity to the simulated masks.
-
-We use AP because it summarizes the precision--recall trade-off for the less frequent positive class. We define AP drop as $\mathrm{AP}_{0\%} - \mathrm{AP}_{40\%}$ using AP averaged over the three mask draws. We also report ROC-AUC, positive-class recall, and F1. Recall and F1 use a fixed sigmoid threshold of 0.5.
-
-\subsection{Held-out results and training curves}
-
-Table~\ref{tab:results} records the primary comparison and training cost. Training time is wall-clock time on the reported device and includes both phases for the autoencoder. Fig.~\ref{fig:curves} compares loss histories, and Fig.~\ref{fig:robustness} shows how AP changes across masking rates.
+Table~\ref{tab:results} summarizes held-out AP, AP drop, parameter counts, and wall-clock training time on Apple MPS; autoencoder time includes both phases. Figure~\ref{fig:curves} shows training histories; Figure~\ref{fig:robustness} plots AP by missingness rate, with standard deviation across the three mask draws.
 
 \begin{table*}[t]
-  \caption{Held-out average precision under simulated missingness, total parameter counts, and training time.}
+  \caption{Held-out average precision by simulated missingness rate, AP drop from 0\% to 40\%, parameter count, and training time.}
   \label{tab:results}
   \centering
   \begin{tabular}{lccccrrr}
@@ -116,59 +86,76 @@ Table~\ref{tab:results} records the primary comparison and training cost. Traini
 
 \begin{figure*}[t]
   \centering
-  \IfFileExists{\evidencedir/training_curves.pdf}{%
-    \includegraphics[width=\textwidth]{\evidencedir/training_curves.pdf}%
-  }{%
-    \fbox{\parbox[c][0.55in][c]{0.8\textwidth}{\centering
-      \pending{Generate training and validation histories with the full notebook run.}}}%
-  }
-  \caption{Training and validation histories by model and phase. Classification validation loss is averaged over the four masking rates.}
+  \includegraphics[width=0.92\textwidth]{\evidencedir/training_curves.pdf}
+  \caption{Training and validation histories by model and phase. Autoencoder pretraining minimizes reconstruction MSE on hidden entries.}
   \label{fig:curves}
 \end{figure*}
 
 \begin{figure}[t]
   \centering
-  \IfFileExists{\evidencedir/robustness.pdf}{%
-    \includegraphics[width=\columnwidth]{\evidencedir/robustness.pdf}%
-  }{%
-    \fbox{\parbox[c][0.55in][c]{0.88\columnwidth}{\centering
-      \pending{Generate the held-out robustness curves with the full notebook run.}}}%
-  }
-  \caption{Held-out average precision by masking rate. Error bars show standard deviation across mask draws.}
+  \includegraphics[width=\columnwidth]{\evidencedir/robustness.pdf}
+  \caption{Held-out AP by masking rate; error bars show standard deviation across three fixed test-mask draws.}
   \label{fig:robustness}
 \end{figure}
 
-\pending{Describe the 0\% baseline, decline with masking, recall and F1 where they affect interpretation, and the loss histories.}
+At 0\% masking, AP was approximately 0.7435 for all three models. At 40\%, AP was 0.7379 for the baseline, 0.7412 for the missingness-aware MLP, and 0.7405 for the autoencoder. The missingness-aware MLP had the smallest AP drop (0.0023); the baseline dropped 0.0056 and the autoencoder 0.0028. At 40\%, the autoencoder had higher recall (0.506) than the missingness-aware MLP (0.485) and baseline (0.449), and higher F1 (0.631, 0.622, and 0.596, respectively). ROC-AUC at 40\% was 0.8045 for the baseline, 0.8057 for the missingness-aware MLP, and 0.8061 for the autoencoder. The largest AP gap at 40\% is 0.0034; standard deviations across mask draws are at most 0.0007.
 
 \section{Discussion}
+The missingness-aware MLP's smaller AP drop is consistent with learning from the same type of feature masking used at evaluation and from an explicit indicator of which values are unavailable. Because the baseline receives neither augmentation nor an indicator during training, this comparison combines both effects; it does not isolate the value of the indicator alone. The autoencoder's stronger recall at threshold 0.5 may reflect a different score distribution or learned representation, but we did not tune thresholds or report reconstruction error in original clinical units. We therefore cannot conclude that its imputed measurements are clinically accurate.
 
-The missingness-aware MLP can learn different responses to observed and hidden values. It also receives masking augmentation, so its difference from the baseline combines two effects. Training the baseline with the same masking would help isolate the value of the indicator. The autoencoder can exploit relationships between measurements, but low reconstruction error may reflect accurate predictions for variables that contribute little to classification or may conceal errors on unusual values that matter for positive cases. \pending{Tie the explanation to a specific comparison or error pattern.}
+The experiment uses independent random masking, while real tests may be missing in related groups or because of clinical decisions. The dataset's source is Kaggle, and the label-generation process and patient-level provenance were not established in the materials reviewed. Although we exclude prespecified diagnosis and treatment proxies, remaining clinical predictors may still encode information used to create the label. These limitations mean the scores measure performance on this dataset and masking procedure, not clinical validity or generalization to a clinic population.
 
-Independent masking gives a controlled comparison. In practice, missingness can occur in groups or depend on which tests are ordered. Remaining relationships can preserve information about hidden values. For example, height and weight can reveal BMI. Follow-up experiments should mask related test panels together and repeat the evaluation with different training seeds. A pretrained tabular model such as TabPFN-2.5 could provide an additional comparison under the same masking protocol \cite{tabpfn}. Results from one dataset cannot establish performance across clinical populations. External validation should examine calibration, subgroup performance, and realistic patterns of test availability.
-
-For the hypothetical screening client, we recommend logging which measurements are unavailable and measuring recall under common missing-test patterns before a prospective pilot. \pending{Identify which model, if any, to advance for external validation, and justify the choice with masked AP, recall, and training cost.}
+For the hypothetical community clinic, the autoencoder is the candidate to take into external validation if recall at a fixed 0.5 threshold is the priority; the missingness-aware MLP is the stronger candidate if ranking performance and AP degradation are the priority. The differences are modest. Before any pilot, validate on an independently sourced cohort, audit label and feature provenance, test realistic correlated missingness patterns, and select a decision threshold against the clinic's acceptable false-positive burden.
 
 \section{Conclusion}
-
-This comparison tests whether training with explicit missingness indicators or reconstruction improves diabetes classification when clinical measurements are withheld. \pending{State the strongest supported takeaway, the conditions under which it held, and the most informative next experiment.}
+On this held-out Kaggle split, all three models had similar AP. Training with missingness awareness reduced the AP drop under 40\% independent masking, and the denoising autoencoder achieved higher recall at a fixed 0.5 threshold. These results favor further, externally validated comparison rather than a clinical claim. The most informative next experiment is an ablation that gives the MLP the same masking augmentation with and without the missingness indicator, evaluated under realistic grouped missingness and verified label provenance.
 
 \clearpage
 \section*{Response to Feedback}
-
-\pending{Add one entry for each item of TA feedback on the proposal. For each item, state the feedback, the action or rationale, and the evidence in a section, figure, experiment, or code artifact.}
+\noindent\textbf{Motivation and dataset.} The TA asked us to connect the Pima results used for motivation to our much larger Kaggle dataset. We now identify the Pima/LMCH work as related work and explicitly state that it is not our experimental data. The Data section identifies the Kaggle file and reports its size (100,000 rows, 209 columns), target, and class distribution (28.0\% positive). Evidence: Background and Data sections.\\
+\textbf{Dataset citation.} The TA noted that the proposal cited a Kaggle notebook rather than the dataset page. We cite the Kaggle dataset itself in the Data section and bibliography. Evidence: \cite{diabetesdataset} and its bibliography entry.\\
+\textbf{Metrics, baseline, and masking comparison.} The TA asked us to name and justify metrics and include a baseline evaluated across masking rates. We use AP as the primary metric because positives are 28.0\% of labeled rows, and report ROC-AUC, recall, and F1 as complementary measures. The implemented baseline is an MLP trained without masking augmentation; it is compared with the two proposed models on shared test examples and masks at 0\%, 10\%, 20\%, and 40\% across three mask seeds. The feedback suggested logistic regression as one possible baseline; we did not implement that additional comparator. Evidence: Methods, the results table, and the robustness figure; at 40\% masking AP is 0.7379 for the baseline, 0.7412 for the missingness-aware MLP, and 0.7405 for the autoencoder.\\
+\textbf{Compute feasibility.} The TA asked for compute-time and GPU-memory estimates for TALC. We now report measured wall-clock times and parameter counts for the full run on Apple MPS: baseline 5.23 s (127,233 parameters), missingness-aware MLP 4.84 s (221,185), and autoencoder 11.05 s (373,424). These are local MPS measurements, not TALC estimates; GPU memory use and a TALC run were not measured. Evidence: the run manifest and results table.
 
 \section*{Contribution Statement}
+\noindent\textbf{Justin Pham.} Established the initial project scaffold, including dependency configuration, the dataset downloader, and the data, model, and training modules; organized the README; and completed the experiment notebook's full training run.\\
+\textbf{Burton Jong.} Developed the training starting point and integrated the notebook training workflow with the data audit, updating the preprocessing, model, training, evidence-generation, README, and report files.\\
+\textbf{Braden Huang.} Added the data audit, including leakage checks, and updated the data pipeline to use its findings.\\
+\textbf{Josh Jipp.} Added the LaTeX report source from Overleaf and its IEEE template and supporting assets.
 
-\noindent\textbf{Burton Jong.} \pending{Confirm concrete contributions.}\\
-\textbf{Braden Huang.} \pending{Confirm concrete contributions.}\\
-\textbf{Justin Pham.} \pending{Confirm concrete contributions.}\\
-\textbf{Josh Jipp.} \pending{Confirm concrete contributions.}
-
-% Confirm contribution wording against each member's individual reflection.
 \medskip
-\noindent\textbf{AI use and attribution.} OpenAI Codex assisted with the \LaTeX{} draft, notebook, and experiment implementation. Verification included dataset checksum and schema checks, a short CPU run, checkpoint reload, and report compilation. \pending{Record additional AI-assisted work and any reused resources.}
+\noindent\textbf{AI use and attribution.} OpenAI Codex assisted with project scaffolding, report drafting and editing, and review of the experiment code. The dataset and prior methods are cited above. The group is responsible for checking the reported results and claims against the saved run artifacts.
 
-\bibliographystyle{IEEEtran}
-\bibliography{references}
+\begin{thebibliography}{00}
+
+\bibitem{olisah2022}
+C. C. Olisah, L. Smith, and M. Smith, “Diabetes mellitus prediction and diagnosis from a data preprocessing and machine learning perspective,”
+\emph{Computer Methods and Programs in Biomedicine}, vol. 220, Art. no. 106773, 2022,
+doi \href{https://doi.org/10.1016/j.cmpb.2022.106773}{10.1016/j.cmpb.2022.106773}.
+
+\bibitem{vincent2008}
+P. Vincent, H. Larochelle, Y. Bengio, and P.-A. Manzagol, “Extracting and composing robust features with denoising autoencoders,”
+in \emph{Proc. 25th Int. Conf. Machine Learning}, 2008, pp. 1096--1103,
+doi \href{https://doi.org/10.1145/1390156.1390294}{10.1145/1390156.1390294}.
+
+\bibitem{yoon2020}
+J. Yoon, Y. Zhang, J. Jordon, and M. van der Schaar,
+\href{https://papers.neurips.cc/paper/2020/hash/7d97667a3e056acab9aaf653807b4a03-Abstract.html}{“VIME: Extending the success of self- and semi-supervised learning to tabular domain,”}
+in \emph{Advances in Neural Information Processing Systems}, vol. 33, 2020.
+
+\bibitem{diabetesdataset}
+\texttt{datascikhan}, \href{https://www.kaggle.com/datasets/datascikhan/diabetes}{“Diabetes,”} Kaggle dataset.
+
+\bibitem{pytorch}
+A. Paszke et al.,
+\href{https://papers.nips.cc/paper_files/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html}{“PyTorch: An imperative style, high-performance deep learning library,”}
+in \emph{Advances in Neural Information Processing Systems}, vol. 32, 2019.
+
+\bibitem{scikitlearn}
+F. Pedregosa et al.,
+\href{https://jmlr.org/papers/v12/pedregosa11a.html}{“Scikit-learn: Machine learning in Python,”}
+\emph{J. Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
+
+\end{thebibliography}
 
 \end{document}
