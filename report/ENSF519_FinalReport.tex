@@ -63,6 +63,17 @@ We use \texttt{diabetes\_large\_dataset.csv} from the Kaggle Diabetes dataset \c
 The split is stratified into 58,788 training, 19,596 validation, and 19,596 test rows. No repeated patient IDs or exact duplicate predictor records were found, so the split used stratified random partitions; the code checks that any detected duplicate groups cannot cross partitions. Identifiers, the target, and prespecified diagnosis, treatment, complication, and derived risk-score fields are excluded. Numeric medians, scaling statistics, categorical modes, and one-hot categories are fit on training rows only. The resulting input has 367 encoded features, including 55 numeric clinical measurements eligible for simulated masking. We remove constant fields and any binary predictor that exactly copies the label in the training split; none were found in this run.
 
 \section{Methods}
+
+\subsection{Data Preprocessing}
+A data audit was conducted to evaluate dataset quality, identify missing values, detect redundant features, and investigate potential data leakage. The audit examined duplicate records, target distribution, missingness across clinical measurements, and mathematical relationships between features. Of the 100,000 records, 97,980 contained valid diabetes labels (27.97\% positive), while the remaining records were excluded. No duplicate records were identified.
+
+Several variables, including pulse pressure, MAP, VLDL, HOMA-IR, eAG, and hematocrit, showed strong agreement with values calculated from other measurements, indicating potential redundancy. Feature correlations were also examined to identify closely related clinical measurements.
+
+Feature ablation experiments were performed using a gradient boosting classifier and a stratified 80/20 train-test split to investigate potential data leakage. ROC-AUC was used to evaluate how effectively the classifier distinguished between patients with and without diabetes across different classification thresholds. Based on these findings, identifier columns, suspected leakage variables, and derived features were excluded from the final feature set. BMI was retained as a clinical measurement despite its mathematical relationship with height and weight.
+
+The final model inputs consisted of 54 clinical measurements, along with age and sex. This feature selection helped reduce the risk of models relying on variables that could reveal or indirectly reconstruct the target.
+
+
 \subsection{Masking and models}
 We track natural missingness and independently hide originally observed values in eligible numeric measurements. Hidden values are set to zero after standardization; the mask-aware models receive an indicator for unavailable values. Natural missing values are imputed and flagged. The 0\% condition adds no synthetic masking.
 
@@ -76,6 +87,13 @@ We use AdamW with learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 51
 Because 28.0\% of labeled examples are positive, AP is our primary measure of precision--recall performance; ROC-AUC gives a complementary ranking measure, while recall and F1 describe thresholded positive-class performance. We use the no-augmentation MLP as the neural baseline. All models use the same held-out rows and masks at 0\%, 10\%, 20\%, and 40\% missingness, averaged across three fixed test-mask seeds. Recall and F1 use a fixed sigmoid threshold of 0.5. The AP drop is mean AP at 0\% minus mean AP at 40\%.
 
 \section{Experiments and Results}
+\subsection{Data Auditing Results}
+The initial feature ablation analysis produced an ROC-AUC of 0.9998 using all features except identifiers and explicit diagnosis, medication, and complication fields. After removing suspected leakage and derived variables, the AUC decreased to 0.8025, indicating that the original feature set allowed the classifier to distinguish between patients with and without diabetes unusually well.
+
+Further investigation identified four composite scores (\texttt{chronic\_condition\_count}, \texttt{overall\_health\_score}, \texttt{physical\_health\_score}, and \texttt{quality\_of\_life\_score}) as particularly influential. Adding any one of these features back to the cleaned feature set increased the AUC to between 0.85 and 0.96. The cleaned clinical feature set achieved an AUC of 0.791, compared with 0.647 using only age and sex. These results suggest that the composite scores contained information closely associated with the diabetes diagnosis and could artificially inflate predictive performance.
+
+
+\subsection{Model Results}
 Table~\ref{tab:results} summarizes held-out AP, AP drop, parameter counts, and wall-clock training time on Apple MPS; autoencoder time includes both phases. Figure~\ref{fig:curves} shows training histories; Figure~\ref{fig:robustness} plots AP by missingness rate, with standard deviation across the three mask draws.
 
 \begin{table*}[t]

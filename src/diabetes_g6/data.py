@@ -74,7 +74,7 @@ DERIVED_COLUMNS = {
     "non_hdl_cholesterol", "waist_to_hip_ratio", "body_surface_area",
     "resting_metabolic_rate", "cardiovascular_risk_score",
     "metabolic_risk_score", "obesity_risk_score",
-    "hypertension_risk_score", "kidney_risk_score",
+    "hypertension_risk_score", "kidney_risk_score", "bmi",
 
     # Features derived from other clinical measurements
     "pulse_pressure",
