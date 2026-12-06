@@ -73,7 +73,7 @@ The final model inputs consisted of 54 clinical measurements, along with age and
 \section{Methods}
 
 \subsection{Masking and models}
-There are three models evaluated in this experiment: A baseline MLP model, a missingness-aware MLP model and a denoising autoencoder. All networks are implemented from scratch in PyTorch, with scikit-learn used for preprocessing and metrics \cite{pytorch,scikitlearn}. 
+There are three models evaluated in this experiment: A baseline MLP model, a missingness-aware MLP model and a denoising autoencoder. All networks are implemented from scratch in PyTorch, with scikit-learn used for preprocessing and metrics. 
 
 The baseline MLP provides a reference point for evaluating whether the missingness-aware MLP and denoising autoencoder improve classification performance when input features are missing. It represents a standard MLP without missingness indicators or masking augmentation. The model consists of two fully connected hidden layers with 256 and 128 neurons, respectively, using ReLU activations and 0.2 dropout. A single output neuron produces the binary classification logit. It is trained on unmasked inputs without a mask-indicator channel. During evaluation, it receives the same zero-filled inputs as the other models.
 
