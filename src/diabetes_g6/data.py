@@ -37,10 +37,9 @@ LEAKAGE_COLUMNS = {
     "diabetic_foot_problem", "hypoglycemia_history",
     "hyperglycemia_history", "diabetic_ketoacidosis_history",
     "cardiovascular_complication", "diabetes_complication_count",
-    "medication_adherence_percent", "metabolic_syndrome",
-    "cardiovascular_risk_score", "metabolic_risk_score", "obesity_risk_score",
-    "hypertension_risk_score", "kidney_risk_score", "overall_health_score",
-    "physical_health_score", "chronic_condition_count", "quality_of_life_score"
+    "medication_adherence_percent",
+    "overall_health_score", "physical_health_score", "quality_of_life_score",
+    "chronic_condition_count",
 }
 
 # Clinical measurements to mask in the robustness experiments. Names absent
@@ -53,7 +52,7 @@ MASKABLE_COLUMNS = {
     "glucose_variability", "hba1c_percent",
     "fasting_insulin_uIU_ml",
     "c_peptide_ng_ml", "systolic_bp",
-    "diastolic_bp", 
+    "diastolic_bp",
     "heart_rate", "resting_heart_rate", "total_cholesterol_mg_dl",
     "ldl_mg_dl", "hdl_mg_dl", "triglycerides_mg_dl",
     "creatinine_mg_dl", "bun_mg_dl", "egfr_ml_min_1_73m2",
@@ -85,6 +84,7 @@ DERIVED_COLUMNS = {
     "estimated_average_glucose_mg_dl",
     "hematocrit_percent",
 }
+CLINICAL_CONTEXT = {"age", "sex"}
 
 
 @dataclass
@@ -197,7 +197,9 @@ def encode(frame: pd.DataFrame, preprocessor: ColumnTransformer) -> Split:
     return Split(encoded, missing, labels)
 
 
-def prepare_data(csv_path: Path, seed: int = 42, max_rows: int | None = None) -> PreparedData:
+def prepare_data(
+    csv_path: Path, seed: int = 42, max_rows: int | None = None, feature_set: str = "clinical",
+) -> PreparedData:
     """Read the Kaggle CSV, partition records, and fit preprocessing on training rows."""
     raw = pd.read_csv(csv_path, low_memory=False)
     if TARGET not in raw.columns:
@@ -214,8 +216,15 @@ def prepare_data(csv_path: Path, seed: int = 42, max_rows: int | None = None) ->
         )
         frame = frame.loc[np.sort(sample)]
     y = labels.loc[frame.index].to_numpy(dtype=np.float32)
-    excluded = sorted((IDENTIFIER_COLUMNS | LEAKAGE_COLUMNS | {TARGET}) & set(raw.columns))
-    x = frame.drop(columns=excluded).replace([np.inf, -np.inf], np.nan).reset_index(drop=True)
+    if feature_set not in {"clinical", "all"}:
+        raise ValueError("Feature set must be 'clinical' or 'all'.")
+    excluded = sorted((IDENTIFIER_COLUMNS | LEAKAGE_COLUMNS | DERIVED_COLUMNS | {TARGET}) & set(raw.columns))
+    candidates = [column for column in frame if column not in excluded]
+    retained = [
+        column for column in candidates
+        if feature_set == "all" or column in MASKABLE_COLUMNS | CLINICAL_CONTEXT
+    ]
+    x = frame[retained].replace([np.inf, -np.inf], np.nan).reset_index(drop=True)
     ids = frame[sorted(IDENTIFIER_COLUMNS & set(frame.columns))].reset_index(drop=True)
     indices, grouped, duplicate_rows = partition(x, ids, y, seed)
     train = x.iloc[indices["train"]]
@@ -268,7 +277,9 @@ def prepare_data(csv_path: Path, seed: int = 42, max_rows: int | None = None) ->
         "invalid_label_rows": int((~valid).sum()),
         "grouped_split": grouped,
         "duplicate_predictor_rows_in_sample": duplicate_rows,
+        "feature_set": feature_set,
         "excluded_columns": excluded,
+        "columns_outside_feature_set": [column for column in candidates if column not in retained],
         "constant_or_empty_training_columns": constant,
         "binary_label_copies_in_training": copies,
         "predictor_columns": train.columns.tolist(),
