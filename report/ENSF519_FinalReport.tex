@@ -111,6 +111,30 @@ Table~\ref{tab:results} summarizes held-out AP, AP drop, parameter counts, and w
   \end{tabular}
 \end{table*}
 
+\begin{table*}[t]
+  \caption{Complementary held-out metrics by masking rate, averaged across three test-mask draws. Recall and F1 use a 0.5 threshold.}
+  \label{tab:secondary}
+  \centering
+  \begin{tabular}{lcrrr}
+    \hline
+    Model & Masked (\%) & ROC-AUC & Recall & F1 \\
+    \hline
+    Baseline MLP & 0  & 0.806 & 0.512 & 0.637 \\
+    Baseline MLP & 10 & 0.806 & 0.498 & 0.630 \\
+    Baseline MLP & 20 & 0.805 & 0.484 & 0.621 \\
+    Baseline MLP & 40 & 0.804 & 0.449 & 0.596 \\
+    Missingness-aware MLP & 0  & 0.806 & 0.483 & 0.622 \\
+    Missingness-aware MLP & 10 & 0.806 & 0.484 & 0.624 \\
+    Missingness-aware MLP & 20 & 0.806 & 0.485 & 0.623 \\
+    Missingness-aware MLP & 40 & 0.806 & 0.485 & 0.622 \\
+    Denoising autoencoder & 0  & 0.807 & 0.533 & 0.644 \\
+    Denoising autoencoder & 10 & 0.807 & 0.526 & 0.640 \\
+    Denoising autoencoder & 20 & 0.806 & 0.521 & 0.638 \\
+    Denoising autoencoder & 40 & 0.806 & 0.506 & 0.631 \\
+    \hline
+  \end{tabular}
+\end{table*}
+
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.92\textwidth]{\evidencedir/training_curves.pdf}
@@ -125,7 +149,7 @@ Table~\ref{tab:results} summarizes held-out AP, AP drop, parameter counts, and w
   \label{fig:robustness}
 \end{figure}
 
-At 0\% masking, AP was approximately 0.7435 for all three models. At 40\%, AP was 0.7379 for the baseline, 0.7412 for the missingness-aware MLP, and 0.7405 for the autoencoder. The missingness-aware MLP had the smallest AP drop (0.0023); the baseline dropped 0.0056 and the autoencoder 0.0028. At 40\%, the autoencoder had higher recall (0.506) than the missingness-aware MLP (0.485) and baseline (0.449), and higher F1 (0.631, 0.622, and 0.596, respectively). ROC-AUC at 40\% was 0.8045 for the baseline, 0.8057 for the missingness-aware MLP, and 0.8061 for the autoencoder. The largest AP gap at 40\% is 0.0034; standard deviations across mask draws are at most 0.0007.
+At 0\% masking, AP was approximately 0.7435 for all three models. At 40\%, AP was 0.7379 for the baseline, 0.7412 for the missingness-aware MLP, and 0.7405 for the autoencoder. The missingness-aware MLP had the smallest AP drop (0.0023); the baseline dropped 0.0056 and the autoencoder 0.0028. Table~\ref{tab:secondary} shows complementary metrics at every masking rate. The baseline's recall and F1 declined from 0.512 and 0.637 to 0.449 and 0.596. The missingness-aware MLP's recall and F1 stayed near 0.484 and 0.623, while the autoencoder had the highest recall and F1 at each rate (recall 0.533 to 0.506; F1 0.644 to 0.631). ROC-AUC varied little, from 0.804 to 0.807. The largest AP gap at 40\% is 0.0034; standard deviations across mask draws are at most 0.0007.
 
 \section{Discussion}
 The missingness-aware MLP's smaller AP drop is consistent with learning from the same type of feature masking used at evaluation and from an explicit indicator of which values are unavailable. Because the baseline receives neither augmentation nor an indicator during training, this comparison combines both effects; it does not isolate the value of the indicator alone. The autoencoder's stronger recall at threshold 0.5 may reflect a different score distribution or learned representation, but we did not tune thresholds or report reconstruction error in original clinical units. We therefore cannot conclude that its imputed measurements are clinically accurate.
