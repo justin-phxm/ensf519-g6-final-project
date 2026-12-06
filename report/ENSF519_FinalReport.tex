@@ -45,8 +45,17 @@ This project investigates the robustness of deep learning models for diabetes cl
 
 The input to each model is a preprocessed patient record, and the output is a prediction score for the binary \texttt{diabetes\_status} label. Held-out average precision (AP) is used as the primary evaluation metric across four masking rates, with additional attention to the change in AP from the 0\% masking condition. Although AP remained relatively similar across models, missingness-aware training reduced the performance decline at higher masking rates. The denoising autoencoder also achieved higher recall, highlighting a potential trade-off when prioritizing the identification of positive cases in diabetes screening.
 
-\section{Background}
-Olisah et al. describe preprocessing and missing-value imputation before diabetes classification, including neural-network models on the Pima and LMCH datasets \cite{olisah2022}. This prior work motivates the screening task; it is not our data source. Our experiment uses the separate, larger Kaggle dataset described below, with a different population, predictor set, and evaluation protocol. Vincent et al. introduced denoising autoencoders trained to reconstruct corrupted inputs, motivating our reconstruction phase \cite{vincent2008}. Yoon et al.'s VIME learns tabular representations by reconstructing corrupted features and estimating their corruption mask \cite{yoon2020}. We compare supervised learning with a mask indicator and reconstruction-based learning under a shared missingness evaluation.
+\section{Background and Related Work}
+In our experiment, we distinguish between values that were already missing in the original dataset and values we deliberately removed to simulate missing data. We impute values already missing in the dataset, then deliberately hide some observed measurements to test how performance changes as less information is available. Mask indicators tell the model which values are unavailable. Reconstruction pretraining gives the encoder an additional way to learn relationships among measurements before classification.
+
+\subsection{Diabetes Classification and Imputation}
+Olisah et al. used Spearman correlation for feature selection and polynomial regression to impute missing values before training classifiers on the Pima and LMCH diabetes datasets \cite{olisah2022}. We share their focus on preprocessing incomplete records and use training-set medians and modes for imputation. Our separate Kaggle dataset and masking experiment let us measure how average precision changes at different rates of added missingness.
+
+\subsection{Denoising Autoencoders}
+Vincent et al. randomly zeroed input components and trained an encoder and decoder to recover the original input \cite{vincent2008}. We adapt their zeroing and reconstruction approach to numeric clinical measurements. Our pretraining loss is mean squared error on deliberately hidden measurements. This approach follows the two-stage self-supervised learning workflow covered in ENSF 519 \cite[slides~18--20]{feng2026selfsupervised}. We first pretrain the encoder by reconstructing deliberately hidden measurements, then use its learned representation to classify diabetes status.
+
+\subsection{Tabular Representation Learning with VIME}
+Yoon et al. trained VIME to reconstruct corrupted tabular values and predict which entries had been corrupted \cite{yoon2020}. Our study also corrupts tabular features during training. We supply the known missingness mask as an input to both mask-aware models. The missingness-aware MLP learns directly from diabetes labels, and the autoencoder first learns to recover hidden measurements.
 
 \section{Data}
 We use \texttt{diabetes\_large\_dataset.csv} from the Kaggle Diabetes dataset \cite{diabetesdataset}. The file contains 100,000 rows and 209 columns of demographic, lifestyle, and clinical variables. We predict binary \texttt{diabetes\_status}; 97,980 rows have valid labels, of which 27,407 (28.0\%) are positive. We exclude the 2,020 rows with missing or nonbinary labels.
@@ -112,7 +121,7 @@ On this held-out Kaggle split, all three models had similar AP. Training with mi
 
 \clearpage
 \section*{Response to Feedback}
-\noindent\textbf{Motivation and dataset.} The TA asked us to connect the Pima results used for motivation to our much larger Kaggle dataset. We now identify the Pima/LMCH work as related work and explicitly state that it is not our experimental data. The Data section identifies the Kaggle file and reports its size (100,000 rows, 209 columns), target, and class distribution (28.0\% positive). Evidence: Background and Data sections.\\
+\noindent\textbf{Motivation and dataset.} The TA asked us to connect the Pima results used for motivation to our much larger Kaggle dataset. Background and Related Work explains how the Pima/LMCH study informed our preprocessing and how we evaluate a separate Kaggle dataset under simulated missingness. The Data section identifies the Kaggle file and reports its size (100,000 rows, 209 columns), target, and class distribution (28.0\% positive).\\
 \textbf{Dataset citation.} The TA noted that the proposal cited a Kaggle notebook rather than the dataset page. We cite the Kaggle dataset itself in the Data section and bibliography. Evidence: \cite{diabetesdataset} and its bibliography entry.\\
 \textbf{Metrics, baseline, and masking comparison.} The TA asked us to name and justify metrics and include a baseline evaluated across masking rates. We use AP as the primary metric because positives are 28.0\% of labeled rows, and report ROC-AUC, recall, and F1 as complementary measures. The implemented baseline is an MLP trained without masking augmentation; it is compared with the two proposed models on shared test examples and masks at 0\%, 10\%, 20\%, and 40\% across three mask seeds. The feedback suggested logistic regression as one possible baseline; we did not implement that additional comparator. Evidence: Methods, the results table, and the robustness figure; at 40\% masking AP is 0.7379 for the baseline, 0.7412 for the missingness-aware MLP, and 0.7405 for the autoencoder.\\
 \textbf{Compute feasibility.} The TA asked for compute-time and GPU-memory estimates for TALC. We now report measured wall-clock times and parameter counts for the full run on Apple MPS: baseline 5.23 s (127,233 parameters), missingness-aware MLP 4.84 s (221,185), and autoencoder 11.05 s (373,424). These are local MPS measurements, not TALC estimates; GPU memory use and a TALC run were not measured. Evidence: the run manifest and results table.
@@ -126,36 +135,7 @@ On this held-out Kaggle split, all three models had similar AP. Training with mi
 \medskip
 \noindent\textbf{AI use and attribution.} OpenAI Codex assisted with project scaffolding, report drafting and editing, and review of the experiment code. The dataset and prior methods are cited above. The group is responsible for checking the reported results and claims against the saved run artifacts.
 
-\begin{thebibliography}{00}
-
-\bibitem{olisah2022}
-C. C. Olisah, L. Smith, and M. Smith, “Diabetes mellitus prediction and diagnosis from a data preprocessing and machine learning perspective,”
-\emph{Computer Methods and Programs in Biomedicine}, vol. 220, Art. no. 106773, 2022,
-doi \href{https://doi.org/10.1016/j.cmpb.2022.106773}{10.1016/j.cmpb.2022.106773}.
-
-\bibitem{vincent2008}
-P. Vincent, H. Larochelle, Y. Bengio, and P.-A. Manzagol, “Extracting and composing robust features with denoising autoencoders,”
-in \emph{Proc. 25th Int. Conf. Machine Learning}, 2008, pp. 1096--1103,
-doi \href{https://doi.org/10.1145/1390156.1390294}{10.1145/1390156.1390294}.
-
-\bibitem{yoon2020}
-J. Yoon, Y. Zhang, J. Jordon, and M. van der Schaar,
-\href{https://papers.neurips.cc/paper/2020/hash/7d97667a3e056acab9aaf653807b4a03-Abstract.html}{“VIME: Extending the success of self- and semi-supervised learning to tabular domain,”}
-in \emph{Advances in Neural Information Processing Systems}, vol. 33, 2020.
-
-\bibitem{diabetesdataset}
-\texttt{datascikhan}, \href{https://www.kaggle.com/datasets/datascikhan/diabetes}{“Diabetes,”} Kaggle dataset.
-
-\bibitem{pytorch}
-A. Paszke et al.,
-\href{https://papers.nips.cc/paper_files/paper/2019/hash/bdbca288fee7f92f2bfa9f7012727740-Abstract.html}{“PyTorch: An imperative style, high-performance deep learning library,”}
-in \emph{Advances in Neural Information Processing Systems}, vol. 32, 2019.
-
-\bibitem{scikitlearn}
-F. Pedregosa et al.,
-\href{https://jmlr.org/papers/v12/pedregosa11a.html}{“Scikit-learn: Machine learning in Python,”}
-\emph{J. Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
-
-\end{thebibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
 
 \end{document}
