@@ -12,3 +12,7 @@ data/processed/*
 !data/processed/.gitkeep
 outputs/*
 !outputs/.gitkeep
+texput.log
+report/*.aux
+report/*.log
+report/*.out

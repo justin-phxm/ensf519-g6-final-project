@@ -110,6 +110,30 @@ Table~\ref{tab:results} summarizes held-out AP, AP drop, parameter counts, and w
   \end{tabular}
 \end{table*}
 
+\begin{table*}[t]
+  \caption{Complementary held-out metrics by masking rate, averaged across three test-mask draws. Recall and F1 use a 0.5 threshold.}
+  \label{tab:secondary}
+  \centering
+  \begin{tabular}{lcrrr}
+    \hline
+    Model & Masked (\%) & ROC-AUC & Recall & F1 \\
+    \hline
+    Baseline MLP & 0  & 0.806 & 0.512 & 0.637 \\
+    Baseline MLP & 10 & 0.806 & 0.498 & 0.630 \\
+    Baseline MLP & 20 & 0.805 & 0.484 & 0.621 \\
+    Baseline MLP & 40 & 0.804 & 0.449 & 0.596 \\
+    Missingness-aware MLP & 0  & 0.806 & 0.483 & 0.622 \\
+    Missingness-aware MLP & 10 & 0.806 & 0.484 & 0.624 \\
+    Missingness-aware MLP & 20 & 0.806 & 0.485 & 0.623 \\
+    Missingness-aware MLP & 40 & 0.806 & 0.485 & 0.622 \\
+    Denoising autoencoder & 0  & 0.807 & 0.533 & 0.644 \\
+    Denoising autoencoder & 10 & 0.807 & 0.526 & 0.640 \\
+    Denoising autoencoder & 20 & 0.806 & 0.521 & 0.638 \\
+    Denoising autoencoder & 40 & 0.806 & 0.506 & 0.631 \\
+    \hline
+  \end{tabular}
+\end{table*}
+
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.92\textwidth]{\evidencedir/training_curves.pdf}
@@ -124,14 +148,18 @@ Table~\ref{tab:results} summarizes held-out AP, AP drop, parameter counts, and w
   \label{fig:robustness}
 \end{figure}
 
-At 0\% masking, AP was approximately 0.7435 for all three models. At 40\%, AP was 0.7379 for the baseline, 0.7412 for the missingness-aware MLP, and 0.7405 for the autoencoder. The missingness-aware MLP had the smallest AP drop (0.0023); the baseline dropped 0.0056 and the autoencoder 0.0028. At 40\%, the autoencoder had higher recall (0.506) than the missingness-aware MLP (0.485) and baseline (0.449), and higher F1 (0.631, 0.622, and 0.596, respectively). ROC-AUC at 40\% was 0.8045 for the baseline, 0.8057 for the missingness-aware MLP, and 0.8061 for the autoencoder. The largest AP gap at 40\% is 0.0034; standard deviations across mask draws are at most 0.0007.
+At 0\% masking, AP was approximately 0.7435 for all three models. At 40\%, AP was 0.7379 for the baseline, 0.7412 for the missingness-aware MLP, and 0.7405 for the autoencoder. The missingness-aware MLP had the smallest AP drop (0.0023); the baseline dropped 0.0056 and the autoencoder 0.0028. Table~\ref{tab:secondary} shows complementary metrics at every masking rate. The baseline's recall and F1 declined from 0.512 and 0.637 to 0.449 and 0.596. The missingness-aware MLP's recall and F1 stayed near 0.484 and 0.623, while the autoencoder had the highest recall and F1 at each rate (recall 0.533 to 0.506; F1 0.644 to 0.631). ROC-AUC varied little, from 0.804 to 0.807. The largest AP gap at 40\% is 0.0034; standard deviations across mask draws are at most 0.0007.
 
 \section{Discussion}
-The missingness-aware MLP's smaller AP drop is consistent with learning from the same type of feature masking used at evaluation and from an explicit indicator of which values are unavailable. Because the baseline receives neither augmentation nor an indicator during training, this comparison combines both effects; it does not isolate the value of the indicator alone. The autoencoder's stronger recall at threshold 0.5 may reflect a different score distribution or learned representation, but we did not tune thresholds or report reconstruction error in original clinical units. We therefore cannot conclude that its imputed measurements are clinically accurate.
+The audit suggests that several composite health scores were acting as strong proxies for the diabetes label. In a separate gradient-boosting ablation, ROC-AUC fell from 0.9998 to 0.8025 after suspected and derived fields were removed; adding any one of four composite scores back raised it to 0.85--0.96. The cleaned clinical set reached 0.791 AUC, versus 0.647 for age and sex alone. This supports excluding those scores, but it also cautions that high performance on this Kaggle dataset may reflect label construction rather than screening ability. These ablations used a separate stratified 80/20 split and gradient boosting, so they are diagnostic evidence, not results from the neural-network test set.
 
-The experiment uses independent random masking, while real tests may be missing in related groups or because of clinical decisions. The dataset's source is Kaggle, and the label-generation process and patient-level provenance were not established in the materials reviewed. Although we exclude prespecified diagnosis and treatment proxies, remaining clinical predictors may still encode information used to create the label. These limitations mean the scores measure performance on this dataset and masking procedure, not clinical validity or generalization to a clinic population.
+The neural-network metrics in Tables~\ref{tab:results} and~\ref{tab:secondary} come from the saved pre-audit run with 367 encoded inputs. They do not evaluate the later reduced feature set of 54 clinical measurements plus age and sex. Treat the current comparison as a baseline for the earlier setup; rerun the three models on the reduced inputs before presenting those scores as final results.
 
-For the hypothetical community clinic, the autoencoder is the candidate to take into external validation if recall at a fixed 0.5 threshold is the priority; the missingness-aware MLP is the stronger candidate if ranking performance and AP degradation are the priority. The differences are modest. Before any pilot, validate on an independently sourced cohort, audit label and feature provenance, test realistic correlated missingness patterns, and select a decision threshold against the clinic's acceptable false-positive burden.
+Within that pre-audit comparison, the missingness-aware MLP had the smallest AP drop at 40\% masking (0.0023, versus 0.0028 for the autoencoder and 0.0056 for the baseline). Training on masked examples and supplying a missingness indicator plausibly helps it distinguish unavailable values from observed zeros. The baseline had neither change, so the comparison cannot isolate the value of the indicator from masking augmentation. At 40\%, the autoencoder had recall 0.506 and F1 0.631, compared with 0.485 and 0.622 for the missingness-aware MLP; its AP was only 0.0007 lower (0.7405 versus 0.7412). Reconstruction pretraining may help preserve information from correlated measurements, but these classification metrics do not establish that reconstructed measurements are accurate. Since the clinic wants to balance recall and ranking performance, advance the autoencoder as a provisional candidate for external validation and retain the missingness-aware MLP as a close comparator. The small AP difference and the pre-audit status make this a research recommendation, not a deployment choice.
+
+Several limitations remain. The dataset's patient-level provenance and label-generation process are not established, and the audit cannot rule out proxies among the retained variables. Independent random masking does not represent test panels missing together or tests ordered selectively. We used one training seed and three test-mask draws, so the reported variation reflects mask draws rather than model-training variability. Recall and F1 use a fixed 0.5 threshold; we did not calibrate scores or assess false-positive burden at a clinic-selected operating point. We also did not measure reconstruction error in clinical units or validate on an external cohort.
+
+The next experiment should rerun all models on the audited 54-measurement-plus-age-and-sex feature set, add a mean-imputed logistic-regression comparator, and repeat training across seeds. An ablation with the same masking augmentation but with and without the missingness indicator would separate their effects. Evaluation should also use realistic grouped missingness, report threshold-dependent sensitivity and false-positive rates, and assess calibration on an independently sourced cohort before any pilot.
 
 \section{Conclusion}
 On this held-out Kaggle split, all three models had similar AP. Training with missingness awareness reduced the AP drop under 40\% independent masking, and the denoising autoencoder achieved higher recall at a fixed 0.5 threshold. These results favor further, externally validated comparison rather than a clinical claim. The most informative next experiment is an ablation that gives the MLP the same masking augmentation with and without the missingness indicator, evaluated under realistic grouped missingness and verified label provenance.
@@ -150,7 +178,7 @@ On this held-out Kaggle split, all three models had similar AP. Training with mi
 \textbf{Josh Jipp.} Added the LaTeX report source from Overleaf and its IEEE template and supporting assets.
 
 \medskip
-\noindent\textbf{AI use and attribution.} OpenAI Codex assisted with project scaffolding, report drafting and editing, and review of the experiment code. The dataset and prior methods are cited above. The group is responsible for checking the reported results and claims against the saved run artifacts.
+\noindent\textbf{AI use and attribution.} OpenAI Codex assisted with project scaffolding, report drafting and editing, and review of the experiment code. The dataset and prior methods are cited above. The group checked the reported results and claims against the saved run artifacts.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
