@@ -9,6 +9,7 @@
 \providecommand{\evidencedir}{.}
 
 \begin{document}
+\raggedbottom
 \let\small\normalsize
 \let\footnotesize\normalsize
 
@@ -112,14 +113,15 @@ Validation AP peaked at epochs 2, 3, and 2 for the baseline, missingness-aware M
 \end{table*}
 
 \subsection{Held-Out Robustness and Errors}
+
+Both proposed models lost less AP than the baseline as masking rose to 40\%. The missingness-aware MLP had the smallest drop (0.0023) and led the baseline by 0.0034 AP on average (Table~\ref{tab:results}). Its lead held across all three paired draws, ranging from 0.0026 to 0.0041 (Fig.~\ref{fig:robustness}). This modest gain on one split reflects the combined change in augmentation, mask inputs, and parameter count.
+
 \noindent\begin{minipage}{\columnwidth}
   \centering
   \includegraphics[width=0.85\columnwidth]{\evidencedir/robustness.pdf}
   \captionof{figure}{Held-out AP by masking rate. Error bars show one standard deviation across three shared draws.}
   \label{fig:robustness}
 \end{minipage}\par\smallskip
-
-Both proposed models lost less AP than the baseline as masking rose to 40\%. The missingness-aware MLP had the smallest drop (0.0023) and led the baseline by 0.0034 AP on average (Table~\ref{tab:results}). Its lead held across all three paired draws, ranging from 0.0026 to 0.0041 (Fig.~\ref{fig:robustness}). This modest gain on one split reflects the combined change in augmentation, mask inputs, and parameter count.
 
 At 40\% masking, ROC-AUC ranged from 0.8045 to 0.8061. Autoencoder recall and F1 (0.506 and 0.631) exceeded those of the missingness-aware MLP (0.485 and 0.622) and baseline (0.449 and 0.596). At threshold 0.5, it detected about 116 more positives and flagged about 140 more negatives per draw than the missingness-aware MLP, based on per-draw recall and F1.
 

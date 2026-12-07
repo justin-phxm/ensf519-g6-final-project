@@ -15,13 +15,7 @@ The second command downloads the public CSV from Kaggle to `data/raw/diabetes_la
 
 ## 2. Reproduce the saved results
 
-The saved `final/` folder is provided in the D2L submission. Extract the code ZIP, then open a terminal in the project root (the folder containing `pyproject.toml`). Create the parent directory:
-
-```bash
-mkdir -p outputs
-```
-
-Copy the entire submitted `final/` folder into `outputs/`. If `final/` is next to the project folder, run `cp -R ../final outputs/`. Check that `outputs/final/run.json` exists. The files needed to replay the saved run are shown below. Keep any accompanying figures and CSVs in the same folder.
+The code ZIP includes the saved run and all three trained checkpoints in `outputs/final/`. After extracting the ZIP, open a terminal in the project root (the folder containing `pyproject.toml`). Check that `outputs/final/run.json` exists alongside the following replay files.
 
 ```text
 outputs/final/
@@ -42,7 +36,7 @@ uv run --locked diabetes-train --verify-reload --device cpu --run-dir outputs/fi
 uv run --locked diabetes-train --evidence-only --run-dir outputs/final
 ```
 
-The first command loads the fitted preprocessing and three checkpoints, repeats held-out evaluation, and checks the 36 saved metric rows. The second reads the saved metrics and regenerates `main_table.csv`, `metrics_summary.csv`, `training_curves.pdf`, and `robustness.pdf` in the run directory. It can run without the dataset or checkpoints if `run.json`, `history.csv`, and `test_metrics.csv` are available. Substitute a different path for `outputs/final` if your saved run lives elsewhere.
+The first command loads the fitted preprocessing and three checkpoints, repeats held-out evaluation, and checks the 36 saved metric rows. The second reads the saved metrics and regenerates `main_table.csv`, `metrics_summary.csv`, `training_curves.pdf`, and `robustness.pdf` in the same directory. To regenerate only the tables and figures, install the environment with `uv sync --locked` and run the second command directly.
 
 ## 3. Train a fresh run
 
