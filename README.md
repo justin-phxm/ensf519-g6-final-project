@@ -15,7 +15,13 @@ The second command downloads the public CSV from Kaggle to `data/raw/diabetes_la
 
 ## 2. Reproduce the saved results
 
-Use this path to check the exact run reported in the paper. Put the accompanying saved run folder at `outputs/final/`. The layout should be:
+The saved `final/` folder is provided in the D2L submission. Extract the code ZIP, then open a terminal in the project root (the folder containing `pyproject.toml`). Create the parent directory:
+
+```bash
+mkdir -p outputs
+```
+
+Copy the entire submitted `final/` folder into `outputs/`. If `final/` is next to the project folder, run `cp -R ../final outputs/`. Check that `outputs/final/run.json` exists. The files needed to replay the saved run are shown below. Keep any accompanying figures and CSVs in the same folder.
 
 ```text
 outputs/final/
@@ -29,7 +35,7 @@ outputs/final/
 └── test_metrics.csv
 ```
 
-Run these commands from the project root:
+After completing the setup and dataset download in Section 1, run these commands from the project root:
 
 ```bash
 uv run --locked diabetes-train --verify-reload --device cpu --run-dir outputs/final
