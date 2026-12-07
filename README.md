@@ -11,7 +11,7 @@ uv sync --locked
 uv run --locked jupyter lab
 ```
 
-Open [diabetes_experiment.ipynb](diabetes_experiment.ipynb) with the project's Python 3 kernel and choose **Run All Cells**. The notebook downloads the Kaggle data on first use, prints the split and shape audit, trains all three models, and saves the evidence in `outputs/final/`. It selects CUDA, Apple MPS, or CPU in that order. For a one-epoch CPU check, set the first cell's mode to `smoke`. Set it to `evidence` to review a completed run and regenerate the figures and tables. Set `RUN_DIR` to the run you want to reopen. Each new training run needs a new directory.
+Open [diabetes_experiment.ipynb](diabetes_experiment.ipynb) with the project's Python 3 kernel and choose **Run All Cells**. The notebook downloads the Kaggle data on first use, prints the split and shape audit, trains all three models, and saves the results in `outputs/final/`. It selects CUDA, Apple MPS, or CPU in that order. For a one-epoch CPU check, set the first cell's mode to `smoke`. Set it to `plot` to regenerate figures and tables from a completed run. Set `RUN_DIR` to the run you want to reopen. Each new training run needs a new directory.
 
 ## Reproduce from the command line
 

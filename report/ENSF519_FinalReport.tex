@@ -11,12 +11,6 @@
 }{%
   \providecommand{\evidencedir}{../../final}%
 }
-\InputIfFileExists{\evidencedir/results_rows.tex}{}{}
-\providecommand{\experimentresults}{%
-  Baseline MLP & -- & -- & -- & -- & -- & -- & -- \\
-  Missingness-aware MLP & -- & -- & -- & -- & -- & -- & -- \\
-  Denoising autoencoder & -- & -- & -- & -- & -- & -- & -- \\
-}
 
 \begin{document}
 \let\small\normalsize
@@ -100,13 +94,13 @@ We use AdamW with learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 51
 Because 28.0\% of labelled examples are positive, AP is our primary measure of precision--recall performance; ROC-AUC gives a complementary ranking measure, while recall and F1 describe thresholded positive-class performance. We use the no-augmentation MLP as the neural baseline. All models use the same held-out rows and masks at 0\%, 10\%, 20\%, and 40\% missingness, averaged across three fixed test-mask seeds. Recall and F1 use a fixed sigmoid threshold of 0.5. The AP drop is mean AP at 0\% minus mean AP at 40\%.
 \section{Experiments and Results}
 \subsection{Data Auditing Results}
-In the separate 80/20 gradient-boosting audit, ROC-AUC fell from 0.9998 to 0.8048 after removing suspected leakage and derived fields. Restoring chronic condition count alone raised it to 0.9670, suggesting a label proxy. Clinical measurements with age and sex scored 0.7917, versus 0.6470 with age and sex alone. The saved run retained pulse pressure and its component blood pressures, so the formula checks show how a masked value could still be inferred.
+The exploratory 80/20 audit shared 9,834 test records with the neural-network experiment. Audit ROC-AUC fell from 0.9998 to 0.8048 after excluding suspected leakage and derived fields. Restoring chronic condition count raised it to 0.9670, suggesting a label proxy. Clinical measurements with age and sex reached 0.7917 versus 0.6470 with age and sex alone. The saved run retained pulse pressure and its component pressures, so masking one could leave its value recoverable.
 
 \subsection{Evaluation Design}
-The saved run used 367 encoded inputs (55 maskable fields). The reduced set still requires full evaluation. After validation-based selection, we evaluated the models on the same 19,596 test records with 0\%, 10\%, 20\%, and 40\% added masking. Matching mask hashes verified that all models saw identical hidden entries on each draw. Realized masking at the highest rate was 39.93--40.00\% of eligible observed values. The 0\% condition retained natural missingness.
+The saved run used 367 encoded inputs with 55 maskable fields. We compared all checkpoints on the same 19,596 test records at 0\%, 10\%, 20\%, and 40\% added masking. Mask hashes verified identical corruption across models within each draw. The three draws varied only the masks. The 0\% condition retained natural missingness.
 
 \subsection{Training and Checkpoint Selection}
-Validation AP peaked at epochs 2, 3, and 2 for the baseline, missingness-aware MLP, and autoencoder classifier. After its selected epoch, the baseline's training loss fell from 0.4131 to 0.3598 while its validation AP fell from 0.7377 to 0.7089, consistent with overfitting (Fig.~\ref{fig:curves}). During pretraining, validation reconstruction MSE fell from 0.7783 to 0.6134, a 21.2\% reduction. About 70\% of that reduction occurred by epoch 4, indicating smaller gains later. Whether those gains improve classification would require comparing the same encoder with and without pretraining.
+Validation AP peaked at epochs 2, 3, and 2 for the baseline, missingness-aware MLP, and autoencoder. After its peak, baseline training loss fell from 0.4131 to 0.3598 while validation AP fell from 0.7377 to 0.7089, supporting early stopping (Fig.~\ref{fig:curves}). On a fixed 20\% validation mask, reconstruction MSE fell 21.2\%, from 0.7783 at epoch 1 to 0.6134 at epoch 10. About 70\% of the gain came by epoch 4. A matched run without pretraining would isolate its contribution to classification.
 
 \begin{table*}[!t]
   \caption{Held-out AP, total parameter counts, and training time on Apple MPS.}
@@ -116,9 +110,11 @@ Validation AP peaked at epochs 2, 3, and 2 for the baseline, missingness-aware M
     \hline
     & \multicolumn{4}{c}{Average precision by masking rate} & & & \\
     \cline{2-5}
-    Model & \makebox[0.44in]{0\%} & \makebox[0.44in]{10\%} & \makebox[0.44in]{20\%} & \makebox[0.44in]{40\%} & AP drop & Parameters & Time (min) \\
+    Model & \makebox[0.44in]{0\%} & \makebox[0.44in]{10\%} & \makebox[0.44in]{20\%} & \makebox[0.44in]{40\%} & AP drop & Parameters & Time (s) \\
     \hline
-    \experimentresults
+    Baseline MLP & 0.7435 & 0.7423 & 0.7413 & 0.7379 & 0.0056 & 127,233 & 5.23 \\
+    Missingness-aware MLP & 0.7435 & 0.7432 & 0.7428 & 0.7412 & 0.0023 & 221,185 & 4.84 \\
+    Denoising autoencoder & 0.7433 & 0.7424 & 0.7419 & 0.7405 & 0.0028 & 373,424 & 11.05 \\
     \hline
   \end{tabular}
 \end{table*}
@@ -131,9 +127,9 @@ Validation AP peaked at epochs 2, 3, and 2 for the baseline, missingness-aware M
   \label{fig:robustness}
 \end{minipage}\par\smallskip
 
-From 0\% to 40\% masking, AP fell by 0.0056 for the baseline, 0.0023 for the missingness-aware MLP, and 0.0028 for the autoencoder (Table~\ref{tab:results}). At 40\%, the missingness-aware MLP led the baseline by 0.0026--0.0041 AP across the three paired draws (Fig.~\ref{fig:robustness}). This measures sensitivity to which entries were hidden on one test split with fixed checkpoints. The difference from baseline combines the effects of augmentation and the mask indicator.
+Both proposed models lost less AP than the baseline as masking rose to 40\%. The missingness-aware MLP had the smallest drop (0.0023) and led the baseline by 0.0034 AP on average (Table~\ref{tab:results}). Its lead held across all three paired draws, ranging from 0.0026 to 0.0041 (Fig.~\ref{fig:robustness}). This modest gain on one split reflects the combined change in augmentation, mask inputs, and parameter count.
 
-At 40\%, ROC-AUC ranged from 0.8045 to 0.8061. Autoencoder recall and F1 (0.506 and 0.631) exceeded those of the missingness-aware MLP (0.485 and 0.622) and baseline (0.449 and 0.596). At threshold 0.5 the autoencoder caught about 116 more positives per draw than the missingness-aware MLP and produced about 140 more false positives. We derived these counts from per-draw recall, F1, and the 5,482 positive records.
+At 40\% masking, ROC-AUC ranged from 0.8045 to 0.8061. Autoencoder recall and F1 (0.506 and 0.631) exceeded those of the missingness-aware MLP (0.485 and 0.622) and baseline (0.449 and 0.596). At threshold 0.5, it detected about 116 more positives and flagged about 140 more negatives per draw than the missingness-aware MLP, based on per-draw recall and F1.
 
 \section{Discussion}
 The audit suggests that several composite health scores were acting as strong proxies for the diabetes label. In a separate gradient-boosting ablation, ROC-AUC fell from 0.9998 to 0.8048 after suspected and derived fields were removed. Adding each composite score back individually raised ROC-AUC to between 0.8498 and 0.9670. The clinical set with age and sex reached 0.7917, versus 0.6470 for age and sex alone. This supports excluding those scores, but it also cautions that high performance on this dataset may partly reflect how its labels were assigned rather than screening ability. These ablations used a separate stratified 80/20 split and gradient boosting, so they are diagnostic evidence, not results from the neural-network test set.
