@@ -3,9 +3,14 @@
 \usepackage{amsmath}
 \usepackage{cite}
 \usepackage{graphicx}
+\usepackage{capt-of}
 \usepackage[hidelinks]{hyperref}
 
-\providecommand{\evidencedir}{../outputs/final}
+\IfFileExists{../outputs/final/training_curves.pdf}{%
+  \providecommand{\evidencedir}{../outputs/final}%
+}{%
+  \providecommand{\evidencedir}{../../final}%
+}
 \InputIfFileExists{\evidencedir/results_rows.tex}{}{}
 \providecommand{\experimentresults}{%
   Baseline MLP & -- & -- & -- & -- & -- & -- & -- \\
@@ -68,18 +73,26 @@ Several variables, including pulse pressure, MAP, VLDL, HOMA-IR, eAG, and hemato
 
 Feature ablation experiments were performed using a gradient boosting classifier and a stratified 80/20 train-test split to investigate potential data leakage. ROC-AUC was used to evaluate how effectively the classifier distinguished between patients with and without diabetes across different classification thresholds. Based on these findings, identifier columns, suspected leakage variables, and derived features were excluded from the final feature set. BMI was retained as a clinical measurement despite its mathematical relationship with height and weight.
 
-The final model inputs consisted of 54 clinical measurements, along with age and sex. This feature selection helped reduce the risk of models relying on variables that could reveal or indirectly reconstruct the target.
+The later reduced pipeline retains 55 clinical measurements plus age and sex, yielding 58 encoded inputs. The reported neural-network run used the 367-input configuration described above.
 
 \section{Methods}
 
 \subsection{Masking and models}
-There are three models evaluated in this experiment: A baseline MLP model, a missingness-aware MLP model and a denoising autoencoder. All networks are implemented from scratch in PyTorch, with scikit-learn used for preprocessing and metrics. 
+There are three models evaluated in this experiment: A baseline MLP model, a missingness-aware MLP model and a denoising autoencoder. All networks are implemented from scratch in PyTorch, with scikit-learn used for preprocessing and metrics.
 
 The baseline MLP provides a reference point for evaluating whether the missingness-aware MLP and denoising autoencoder improve classification performance when input features are missing. It represents a standard MLP without missingness indicators or masking augmentation. The model consists of two fully connected hidden layers with 256 and 128 neurons, respectively, using ReLU activations and 0.2 dropout. A single output neuron produces the binary classification logit. It is trained on unmasked inputs without a mask-indicator channel. During evaluation, it receives the same zero-filled inputs as the other models.
 
 The missingness-aware MLP uses the same architecture but concatenates the input features with a binary missingness mask. This allows the model to distinguish unavailable measurements from observed values. Naturally missing values are imputed and flagged, while originally observed values can be independently masked during training. Artificially masked values are set to zero after standardization, with their corresponding mask indicators updated. The model is trained using 20\% independent feature masking and evaluated under masking rates of 0\%, 10\%, 20\%, and 40\%. By explicitly providing missingness indicators, the model can distinguish unavailable measurements from observed values, allowing it to learn how missingness affects classification rather than treating imputed values as genuine observations.
- 
+
 The denoising autoencoder concatenates the 367 inputs and mask indicators, then encodes them through 256 ReLU units with 0.1 dropout, 128 ReLU units, and a 64-unit ReLU representation. Its decoder uses 128 and 256 ReLU units followed by a linear 367-unit output. During pretraining, mean squared error is calculated only on synthetically hidden entries. We select the encoder and decoder by validation reconstruction loss, freeze the decoder, and fine-tune the encoder with a 64-to-128 ReLU classifier head, 0.1 dropout, and one output logit using binary cross-entropy with logits. The reconstruction pretraining objective encourages the encoder to learn representations that retain information about the original clinical features despite missing inputs. This may improve classification when a larger proportion of measurements is unavailable.
+
+% Queue the wide training figure before the inline robustness figure.
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.80\textwidth]{\evidencedir/training_curves.pdf}
+  \caption{Training and validation losses for classification (BCE) and masked reconstruction (MSE).}
+  \label{fig:curves}
+\end{figure*}
 
 \subsection{Training and evaluation}
 We use AdamW with learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 512, seed 42, and early stopping with patience five. Maximum training budgets are 30 classification epochs and 10 reconstruction epochs. Checkpoints are selected by validation AP averaged over the four masking rates. Training used Apple MPS. The selected epochs were 2 for the baseline, 3 for the missingness-aware MLP, and 10 reconstruction plus 2 classification epochs for the autoencoder.
@@ -87,16 +100,16 @@ We use AdamW with learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 51
 Because 28.0\% of labelled examples are positive, AP is our primary measure of precision--recall performance; ROC-AUC gives a complementary ranking measure, while recall and F1 describe thresholded positive-class performance. We use the no-augmentation MLP as the neural baseline. All models use the same held-out rows and masks at 0\%, 10\%, 20\%, and 40\% missingness, averaged across three fixed test-mask seeds. Recall and F1 use a fixed sigmoid threshold of 0.5. The AP drop is mean AP at 0\% minus mean AP at 40\%.
 \section{Experiments and Results}
 \subsection{Data Auditing Results}
-The initial feature ablation analysis produced an ROC-AUC of 0.9998 using all features except identifiers and explicit diagnosis, medication, and complication fields. After removing suspected leakage and derived variables, the AUC decreased to 0.8025, indicating that the original feature set allowed the classifier to distinguish between patients with and without diabetes unusually well.
+In the separate 80/20 gradient-boosting audit, ROC-AUC fell from 0.9998 to 0.8048 after removing suspected leakage and derived fields. Restoring chronic condition count alone raised it to 0.9670, suggesting a label proxy. Clinical measurements with age and sex scored 0.7917, versus 0.6470 with age and sex alone. The saved run retained pulse pressure and its component blood pressures, so the formula checks show how a masked value could still be inferred.
 
-Further investigation identified four composite scores (\texttt{chronic\_condition\_count}, \texttt{overall\_health\_score}, \texttt{physical\_health\_score}, and \texttt{quality\_of\_life\_score}) as particularly influential. Adding any one of these features back to the cleaned feature set increased the AUC to between 0.85 and 0.96. The cleaned clinical feature set achieved an AUC of 0.791, compared with 0.647 using only age and sex. These results suggest that the composite scores contained information closely associated with the diabetes diagnosis and could artificially inflate predictive performance.
+\subsection{Evaluation Design}
+The saved run used 367 encoded inputs (55 maskable fields). The reduced set still requires full evaluation. After validation-based selection, we evaluated the models on the same 19,596 test records with 0\%, 10\%, 20\%, and 40\% added masking. Matching mask hashes verified that all models saw identical hidden entries on each draw. Realized masking at the highest rate was 39.93--40.00\% of eligible observed values. The 0\% condition retained natural missingness.
 
+\subsection{Training and Checkpoint Selection}
+Validation AP peaked at epochs 2, 3, and 2 for the baseline, missingness-aware MLP, and autoencoder classifier. After its selected epoch, the baseline's training loss fell from 0.4131 to 0.3598 while its validation AP fell from 0.7377 to 0.7089, consistent with overfitting (Fig.~\ref{fig:curves}). During pretraining, validation reconstruction MSE fell from 0.7783 to 0.6134, a 21.2\% reduction. About 70\% of that reduction occurred by epoch 4, indicating smaller gains later. Whether those gains improve classification would require comparing the same encoder with and without pretraining.
 
-\subsection{Model Results}
-Table~\ref{tab:results} summarizes held-out AP, AP drop, parameter counts, and wall-clock training time on Apple MPS; autoencoder time includes both phases. Figure~\ref{fig:curves} shows training histories; Figure~\ref{fig:robustness} plots AP by missingness rate, with standard deviation across the three mask draws.
-
-\begin{table*}[t]
-  \caption{Held-out average precision by simulated missingness rate, AP drop from 0\% to 40\%, parameter count, and training time.}
+\begin{table*}[!t]
+  \caption{Held-out AP, total parameter counts, and training time on Apple MPS.}
   \label{tab:results}
   \centering
   \begin{tabular}{lccccrrr}
@@ -110,56 +123,28 @@ Table~\ref{tab:results} summarizes held-out AP, AP drop, parameter counts, and w
   \end{tabular}
 \end{table*}
 
-\begin{table*}[t]
-  \caption{Complementary held-out metrics by masking rate, averaged across three test-mask draws. Recall and F1 use a 0.5 threshold.}
-  \label{tab:secondary}
+\subsection{Held-Out Robustness and Errors}
+\noindent\begin{minipage}{\columnwidth}
   \centering
-  \begin{tabular}{lcrrr}
-    \hline
-    Model & Masked (\%) & ROC-AUC & Recall & F1 \\
-    \hline
-    Baseline MLP & 0  & 0.806 & 0.512 & 0.637 \\
-    Baseline MLP & 10 & 0.806 & 0.498 & 0.630 \\
-    Baseline MLP & 20 & 0.805 & 0.484 & 0.621 \\
-    Baseline MLP & 40 & 0.804 & 0.449 & 0.596 \\
-    Missingness-aware MLP & 0  & 0.806 & 0.483 & 0.622 \\
-    Missingness-aware MLP & 10 & 0.806 & 0.484 & 0.624 \\
-    Missingness-aware MLP & 20 & 0.806 & 0.485 & 0.623 \\
-    Missingness-aware MLP & 40 & 0.806 & 0.485 & 0.622 \\
-    Denoising autoencoder & 0  & 0.807 & 0.533 & 0.644 \\
-    Denoising autoencoder & 10 & 0.807 & 0.526 & 0.640 \\
-    Denoising autoencoder & 20 & 0.806 & 0.521 & 0.638 \\
-    Denoising autoencoder & 40 & 0.806 & 0.506 & 0.631 \\
-    \hline
-  \end{tabular}
-\end{table*}
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.92\textwidth]{\evidencedir/training_curves.pdf}
-  \caption{Training and validation histories by model and phase. Autoencoder pretraining minimizes reconstruction MSE on hidden entries.}
-  \label{fig:curves}
-\end{figure*}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{\evidencedir/robustness.pdf}
-  \caption{Held-out AP by masking rate; error bars show standard deviation across three fixed test-mask draws.}
+  \includegraphics[width=0.85\columnwidth]{\evidencedir/robustness.pdf}
+  \captionof{figure}{Held-out AP by masking rate. Error bars show one standard deviation across three shared draws.}
   \label{fig:robustness}
-\end{figure}
+\end{minipage}\par\smallskip
 
-At 0\% masking, AP was approximately 0.7435 for all three models. At 40\%, AP was 0.7379 for the baseline, 0.7412 for the missingness-aware MLP, and 0.7405 for the autoencoder. The missingness-aware MLP had the smallest AP drop (0.0023); the baseline dropped 0.0056 and the autoencoder 0.0028. Table~\ref{tab:secondary} shows complementary metrics at every masking rate. The baseline's recall and F1 declined from 0.512 and 0.637 to 0.449 and 0.596. The missingness-aware MLP's recall and F1 stayed near 0.484 and 0.623, while the autoencoder had the highest recall and F1 at each rate (recall 0.533 to 0.506; F1 0.644 to 0.631). ROC-AUC varied little, from 0.804 to 0.807. The largest AP gap at 40\% is 0.0034; standard deviations across mask draws are at most 0.0007.
+From 0\% to 40\% masking, AP fell by 0.0056 for the baseline, 0.0023 for the missingness-aware MLP, and 0.0028 for the autoencoder (Table~\ref{tab:results}). At 40\%, the missingness-aware MLP led the baseline by 0.0026--0.0041 AP across the three paired draws (Fig.~\ref{fig:robustness}). This measures sensitivity to which entries were hidden on one test split with fixed checkpoints. The difference from baseline combines the effects of augmentation and the mask indicator.
+
+At 40\%, ROC-AUC ranged from 0.8045 to 0.8061. Autoencoder recall and F1 (0.506 and 0.631) exceeded those of the missingness-aware MLP (0.485 and 0.622) and baseline (0.449 and 0.596). At threshold 0.5 the autoencoder caught about 116 more positives per draw than the missingness-aware MLP and produced about 140 more false positives. We derived these counts from per-draw recall, F1, and the 5,482 positive records.
 
 \section{Discussion}
-The audit suggests that several composite health scores were acting as strong proxies for the diabetes label. In a separate gradient-boosting ablation, ROC-AUC fell from 0.9998 to 0.8025 after suspected and derived fields were removed; adding any one of four composite scores back raised it to 0.85--0.96. The cleaned clinical set reached 0.791 AUC, versus 0.647 for age and sex alone. This supports excluding those scores, but it also cautions that high performance on this dataset may partly reflect how its labels were assigned rather than screening ability. These ablations used a separate stratified 80/20 split and gradient boosting, so they are diagnostic evidence, not results from the neural-network test set.
+The audit suggests that several composite health scores were acting as strong proxies for the diabetes label. In a separate gradient-boosting ablation, ROC-AUC fell from 0.9998 to 0.8048 after suspected and derived fields were removed. Adding each composite score back individually raised ROC-AUC to between 0.8498 and 0.9670. The clinical set with age and sex reached 0.7917, versus 0.6470 for age and sex alone. This supports excluding those scores, but it also cautions that high performance on this dataset may partly reflect how its labels were assigned rather than screening ability. These ablations used a separate stratified 80/20 split and gradient boosting, so they are diagnostic evidence, not results from the neural-network test set.
 
-The neural-network metrics in Tables~\ref{tab:results} and~\ref{tab:secondary} come from the saved pre-audit run with 367 encoded inputs. They do not evaluate the later reduced feature set of 54 clinical measurements plus age and sex. Treat the current comparison as a baseline for the earlier setup; rerun the three models on the reduced inputs before presenting those scores as final results.
+Table~\ref{tab:results} reports the saved run with 367 encoded inputs. A full comparison on the reduced set of 55 clinical measurements plus age and sex remains to be run.
 
 Within that pre-audit comparison, the missingness-aware MLP had the smallest AP drop at 40\% masking (0.0023, versus 0.0028 for the autoencoder and 0.0056 for the baseline). Training on masked examples and supplying a missingness indicator plausibly helps it distinguish unavailable values from observed zeros. The baseline had neither change, so the comparison cannot isolate the value of the indicator from masking augmentation. At 40\%, the autoencoder had recall 0.506 and F1 0.631, compared with 0.485 and 0.622 for the missingness-aware MLP; its AP was only 0.0007 lower (0.7405 versus 0.7412). Reconstruction pretraining may help preserve information from correlated measurements, but these classification metrics do not establish that reconstructed measurements are accurate. Since the clinic wants to balance recall and ranking performance, advance the autoencoder as a provisional candidate for external validation and retain the missingness-aware MLP as a close comparator. The small AP difference and the pre-audit status make this a research recommendation, not a deployment choice.
 
 Several limitations remain. The dataset description does not explain how patient records were collected or how diabetes status was assigned. Although we removed known diagnosis-related fields and risk scores, we cannot tell whether some remaining fields were used to create the label or encode it indirectly. This leaves possible leakage. Independent random masking also differs from real cases where whole test panels may be missing or test ordering depends on the patient's condition. We used one training seed and three test-mask draws, so the reported variation reflects mask draws rather than model-training variability. Recall and F1 use a fixed 0.5 threshold; we did not calibrate scores or assess false-positive burden at a clinic-selected operating point. We tracked reconstruction loss during training, but did not translate that error back to measurement units such as mg/dL. We also have not tested the models on a separate dataset.
 
-Next, rerun all models using the 54 measurements, age, and sex, and train each model with several random seeds. Add a logistic-regression baseline with missing values filled using training-set means. To test whether missingness indicators help, compare two MLPs trained with the same masking, one with indicators and one without. Test cases where related measurements are missing together. Report sensitivity and false-positive rates at different decision thresholds, and check whether predicted probabilities match observed rates on a separate dataset before any pilot.
+Next, rerun all models using the reduced feature set and train each model with several random seeds. Add a logistic-regression baseline with missing values filled using training-set means. To test whether missingness indicators help, compare two MLPs trained with the same masking, one with indicators and one without. Test cases where related measurements are missing together. Report sensitivity and false-positive rates at different decision thresholds, and check whether predicted probabilities match observed rates on a separate dataset before any pilot.
 
 \section{Conclusion}
 On this held-out split, all three models had similar AP. Training with missingness awareness reduced the AP drop under 40\% independent masking, and the denoising autoencoder achieved higher recall at a fixed 0.5 threshold. These results favor further, externally validated comparison rather than a clinical claim. The most informative next experiment is an ablation that gives the MLP the same masking augmentation with and without the missingness indicator, evaluated under realistic grouped missingness and after checking how diabetes labels were assigned.
@@ -173,7 +158,7 @@ On this held-out split, all three models had similar AP. Training with missingne
 
 \section*{Contribution Statement}
 \noindent\textbf{Justin Pham.} Established the initial project scaffold, including dependency configuration, the dataset downloader, and the data, model, and training modules; organized the README; and completed the experiment notebook's full training run.\\
-\textbf{Burton Jong.} Developed the training starting point and integrated the notebook training workflow with the data audit, updating the preprocessing, model, training, evidence-generation, README, and report files.\\
+\textbf{Burton Jong.} Developed the training starting point and integrated the notebook training workflow with the data audit, updating the preprocessing, model, training, README, and report files.\\
 \textbf{Braden Huang.} Added the data audit, including leakage checks, and updated the data pipeline to use its findings.\\
 \textbf{Josh Jipp.} Added the LaTeX report source from Overleaf and its IEEE template and supporting assets.
 
