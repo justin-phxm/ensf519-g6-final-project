@@ -23,6 +23,8 @@ CSV_NAME = "diabetes_large_dataset.csv"
 EXPECTED_SHA256 = "7d5244a465ee15c120b06fb79c7ed800f7bf0343272dae3d6b58979e5bc9693c"
 DEFAULT_DATA = Path("data/raw") / CSV_NAME
 IDENTIFIER_COLUMNS = {"patient_id", "record_id"}
+REPORTED_FEATURE_SET = "reported"
+FEATURE_SETS = (REPORTED_FEATURE_SET, "clinical", "all")
 
 # These may encode diagnosis, treatment, complications, or a score derived from
 # diabetes status. Keep the list explicit so the team can review it.
@@ -40,6 +42,12 @@ LEAKAGE_COLUMNS = {
     "medication_adherence_percent",
     "overall_health_score", "physical_health_score", "quality_of_life_score",
     "chronic_condition_count",
+}
+
+# Additional exclusions in commit 30fcc73, which produced the paper's run.
+REPORTED_EXCLUSIONS = {
+    "metabolic_syndrome", "cardiovascular_risk_score", "metabolic_risk_score",
+    "obesity_risk_score", "hypertension_risk_score", "kidney_risk_score",
 }
 
 # Clinical measurements to mask in the robustness experiments. Names absent
@@ -198,9 +206,12 @@ def encode(frame: pd.DataFrame, preprocessor: ColumnTransformer) -> Split:
 
 
 def prepare_data(
-    csv_path: Path, seed: int = 42, max_rows: int | None = None, feature_set: str = "clinical",
+    csv_path: Path, seed: int = 42, max_rows: int | None = None,
+    feature_set: str = REPORTED_FEATURE_SET,
 ) -> PreparedData:
     """Read the Kaggle CSV, partition records, and fit preprocessing on training rows."""
+    if feature_set not in FEATURE_SETS:
+        raise ValueError(f"Feature set must be one of {', '.join(FEATURE_SETS)}.")
     raw = pd.read_csv(csv_path, low_memory=False)
     if TARGET not in raw.columns:
         raise ValueError(f"Required target column {TARGET!r} is absent.")
@@ -216,13 +227,12 @@ def prepare_data(
         )
         frame = frame.loc[np.sort(sample)]
     y = labels.loc[frame.index].to_numpy(dtype=np.float32)
-    if feature_set not in {"clinical", "all"}:
-        raise ValueError("Feature set must be 'clinical' or 'all'.")
-    excluded = sorted((IDENTIFIER_COLUMNS | LEAKAGE_COLUMNS | DERIVED_COLUMNS | {TARGET}) & set(raw.columns))
+    policy_exclusions = REPORTED_EXCLUSIONS if feature_set == REPORTED_FEATURE_SET else DERIVED_COLUMNS
+    excluded = sorted((IDENTIFIER_COLUMNS | LEAKAGE_COLUMNS | policy_exclusions | {TARGET}) & set(raw.columns))
     candidates = [column for column in frame if column not in excluded]
     retained = [
         column for column in candidates
-        if feature_set == "all" or column in MASKABLE_COLUMNS | CLINICAL_CONTEXT
+        if feature_set != "clinical" or column in MASKABLE_COLUMNS | CLINICAL_CONTEXT
     ]
     x = frame[retained].replace([np.inf, -np.inf], np.nan).reset_index(drop=True)
     ids = frame[sorted(IDENTIFIER_COLUMNS & set(frame.columns))].reset_index(drop=True)

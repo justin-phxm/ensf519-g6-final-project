@@ -154,7 +154,7 @@ def main() -> None:
         "leakage removed (clean set)": clean,
         "clean minus the clinical measurements": [c for c in clean if c not in MASKABLE_COLUMNS],
         "clinical measurements only": clinical,
-        "clinical + age/sex (experiment inputs)": clinical + context,
+        "clinical + age/sex (reduced feature set)": clinical + context,
         "age + sex only": context,
     }
     ablation = pd.DataFrame(

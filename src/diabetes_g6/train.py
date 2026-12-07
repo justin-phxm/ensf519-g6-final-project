@@ -18,7 +18,10 @@ from sklearn.metrics import average_precision_score, f1_score, recall_score, roc
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from diabetes_g6.data import PreparedData, Split, download_dataset, encode, fingerprint, prepare_data
+from diabetes_g6.data import (
+    FEATURE_SETS, REPORTED_FEATURE_SET, PreparedData, Split, download_dataset, encode,
+    fingerprint, prepare_data,
+)
 from diabetes_g6.evidence import write_evidence
 from diabetes_g6.models import BaselineMLP, DenoisingAutoencoderClassifier, MaskedFeatureMLP
 
@@ -364,6 +367,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Train or reproduce the diabetes robustness experiment.")
     parser.add_argument("--model", choices=("all", *MODELS), default="all")
     parser.add_argument("--run-dir", type=Path, help="Unique output directory or run to reopen.")
+    parser.add_argument(
+        "--feature-set", choices=FEATURE_SETS, default=REPORTED_FEATURE_SET,
+        help="Feature policy for training (default: reported, the paper's experiment).",
+    )
     parser.add_argument("--smoke", action="store_true", help="Use 1,000 stratified rows and one CPU epoch per phase.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--evidence-only", action="store_true", help="Regenerate reports from saved metrics.")
@@ -395,7 +402,10 @@ def main() -> None:
         learning_rate=args.learning_rate, weight_decay=args.weight_decay,
         smoke=args.smoke, device=args.device,
     )
-    data = prepare_data(download_dataset(), config.seed, max_rows=1000 if args.smoke else None)
+    data = prepare_data(
+        download_dataset(), config.seed, max_rows=1000 if args.smoke else None,
+        feature_set=args.feature_set,
+    )
     print(json.dumps({"splits": data.audit["splits"], "shapes": check_shapes(data)}, indent=2))
     fit_experiment(data, run_dir, config, tuple(MODELS) if args.model == "all" else (args.model,))
 

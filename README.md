@@ -1,70 +1,101 @@
 # ENSF 519 Group 6 — Diabetes classification with missing measurements
 
-Justin Pham, Josh Jipp, Braden Huang, and Burton Jong compare a baseline MLP, a missingness-aware MLP, and a denoising autoencoder classifier. Each model starts from scratch. The experiment measures how held-out classification changes as clinical measurements become unavailable.
+This experiment compares a baseline MLP, a missingness-aware MLP, and a denoising autoencoder classifier and measures how held-out performance changes as different clinical measurements are hidden.
 
-## Run the notebook
+## 1. Set up the environment and data
 
-From the project root, install [uv](https://docs.astral.sh/uv/) and run:
+Install [uv](https://docs.astral.sh/uv/). Run these commands from the project root, the `ensf519-g6-final-project/` directory containing `pyproject.toml`:
 
 ```bash
 uv sync --locked
+uv run --locked python scripts/download_data.py
+```
+
+The second command downloads the public CSV from Kaggle to `data/raw/diabetes_large_dataset.csv`. If the CSV is already available, place it at that path and run the same command to verify it. The download requires internet access on first use.
+
+## 2. Reproduce the saved results
+
+Use this path to check the exact run reported in the paper. Put the accompanying saved run folder at `outputs/final/`. The layout should be:
+
+```text
+outputs/final/
+├── baseline.pt
+├── mlp.pt
+├── dae.pt
+├── preprocessor.joblib
+├── split_indices.npz
+├── run.json
+├── history.csv
+└── test_metrics.csv
+```
+
+Run these commands from the project root:
+
+```bash
+uv run --locked diabetes-train --verify-reload --device cpu --run-dir outputs/final
+uv run --locked diabetes-train --evidence-only --run-dir outputs/final
+```
+
+The first command loads the fitted preprocessing and three checkpoints, repeats held-out evaluation, and checks the 36 saved metric rows. The second reads the saved metrics and regenerates `main_table.csv`, `metrics_summary.csv`, `training_curves.pdf`, and `robustness.pdf` in the run directory. It can run without the dataset or checkpoints if `run.json`, `history.csv`, and `test_metrics.csv` are available. Substitute a different path for `outputs/final` if your saved run lives elsewhere.
+
+## 3. Train a fresh run
+
+### Notebook
+
+```bash
 uv run --locked jupyter lab
 ```
 
-Open [diabetes_experiment.ipynb](diabetes_experiment.ipynb) with the project's Python 3 kernel and choose **Run All Cells**. The notebook downloads the Kaggle data on first use, prints the split and shape audit, trains all three models, and saves the results in `outputs/final/`. It selects CUDA, Apple MPS, or CPU in that order. For a one-epoch CPU check, set the first cell's mode to `smoke`. Set it to `plot` to regenerate figures and tables from a completed run. Set `RUN_DIR` to the run you want to reopen. Each new training run needs a new directory.
+Open [diabetes_experiment.ipynb](diabetes_experiment.ipynb) in the project's Python 3 kernel. Leave the imports in place and set these three variables in the first code cell:
 
-## Reproduce from the command line
-
-The CLI and notebook use the same training and evaluation functions. On TALC, run from an allocated compute node with your project environment.
-
-```bash
-uv run --locked python scripts/download_data.py
-uv run --locked diabetes-train --smoke
-uv run --locked diabetes-train --run-dir outputs/final
-uv run --locked diabetes-train --evidence-only --run-dir outputs/final
-uv run --locked diabetes-train --verify-reload --run-dir outputs/final
+```python
+MODE = "full"
+FEATURE_SET = "reported"
+RUN_DIR = Path("outputs/retrain")
 ```
 
-The first command can also be run separately to cache the dataset before connecting to a compute node. `--verify-reload` uses the original device type by default. You can supply `--device cpu`, `cuda`, or `mps` when needed. Small numerical differences across devices can change tied rankings or predictions near 0.5. The run manifest records the environment and settings.
+Choose **Run All Cells**. The notebook summarizes the prepared dataset and splits, checks input shapes, trains all three models, and writes the checkpoints, metrics, and figures to `RUN_DIR`. Choose a fresh directory for every training run. The notebook selects CUDA, Apple MPS, or CPU in that order.
 
-## Data and comparison
+Set `MODE = "smoke"` for a one-epoch CPU check on a stratified sample. Set `MODE = "plot"` and point `RUN_DIR` to an existing run to regenerate its plots and tables.
 
-The [Kaggle Diabetes dataset](https://www.kaggle.com/datasets/datascikhan/diabetes) contains 100,000 rows and 209 columns. The downloader checks the SHA-256 of `diabetes_large_dataset.csv`:
+### Command line
+
+```bash
+uv run --locked diabetes-train --feature-set reported --run-dir outputs/retrain
+```
+
+This uses the same training and evaluation functions as the notebook. For a one-epoch CPU check, run `uv run --locked diabetes-train --smoke --run-dir outputs/smoke`. The original run used Apple MPS. A fresh run uses the same feature policy, split, and seeds, and scores or timing may vary across devices and software versions.
+
+## Dataset and feature policies
+
+The [Kaggle Diabetes dataset](https://www.kaggle.com/datasets/datascikhan/diabetes) contains 100,000 rows and 209 columns. The binary target is `diabetes_status`. Of the 97,980 valid labels, 27,407 (28.0%) are positive. The default stratified split uses 58,788 training rows, 19,596 validation rows, and 19,596 test rows. Preprocessing fits on training rows only.
+
+The downloader verifies this SHA-256 for `diabetes_large_dataset.csv`:
 
 ```text
 7d5244a465ee15c120b06fb79c7ed800f7bf0343272dae3d6b58979e5bc9693c
 ```
 
-There are 97,980 labeled rows, of which 27,407 (28.0%) are positive for `diabetes_status`. With the default seed, the train, validation, and test counts are 58,788, 19,596, and 19,596. The experiment follows the data audit's clinical feature set. It keeps age, sex, and 55 numeric clinical measurements after excluding identifiers, diagnosis proxies, composite scores, and derived measurements flagged by the audit. This yields 58 encoded columns. Preprocessing fits on training rows, and the split checks for patient or record overlap.
+- **`reported` (default)** reproduces the paper's feature selection from commit `30fcc73` using 367 encoded inputs, including 55 maskable clinical measurements.
+- **`clinical` (optional follow-up)** trains the neural networks on 55 clinical measurements plus age and sex, yielding 58 encoded inputs. The paper's neural-network results and saved checkpoints all use `reported`. To try the reduced configuration, set `FEATURE_SET = "clinical"` in the notebook or pass `--feature-set clinical` on the CLI, and use a fresh run directory.
 
-To regenerate the exploratory missingness, formula, and leakage-ablation tables after downloading the CSV, run `uv run --locked python -m diabetes_g6.audit`. Its gradient-boosting scores document the feature audit. The three neural networks use the notebook's shared train, validation, and test split.
+The baseline trains without simulated masking. The missingness-aware MLP and autoencoder train at 20% added missingness. All models evaluate on the same held-out rows and shared masks at 0%, 10%, 20%, and 40%. Recall and F1 use a threshold of 0.5.
 
-Natural missing values are imputed and flagged for the two mask-aware models. Synthetic masking hides only eligible observed measurements and zero-fills them for every model. The two mask-aware models train at 20% added missingness. The autoencoder first reconstructs hidden values, then fine-tunes the encoder with a binary classifier. The baseline receives no training augmentation. Held-out results compare shared masks at 0%, 10%, 20%, and 40% over three fixed seeds. Recall and F1 use a threshold of 0.5.
+## Exploratory data audit
 
-## Use the results in the report
+Run the audit from the project root after downloading the dataset.
 
-| File in the run directory | Contents |
-| --- | --- |
-| `run.json` | Dataset checksum, split and feature audit, tensor shapes, settings, device, selected epochs, parameter counts, training times |
-| `baseline.pt`, `mlp.pt`, `dae.pt` | Selected trained model weights and checkpoint metadata |
-| `preprocessor.joblib`, `split_indices.npz` | Fitted transformations and CSV row indices for exact replay |
-| `history.csv`, `training_curves.pdf` | Training and validation losses, including reconstruction |
-| `test_metrics.csv`, `metrics_summary.csv` | Raw scores per mask draw and their means and standard deviations |
-| `main_table.csv`, `results_rows.tex`, `robustness.pdf` | Main comparison table and held-out AP figure |
+```bash
+uv run --locked python -m diabetes_g6.audit
+```
 
-Compile [report/ENSF519_FinalReport.tex](report/ENSF519_FinalReport.tex) from within `report/`, for example with `latexmk -pdf ENSF519_FinalReport.tex`. It reads the table and figures from `../outputs/final/` when available. If your full run uses a different directory, update `\evidencedir` in the report. Replace the pending interpretation, TA feedback, and contribution text before submitting. Check that the main report, including figures and tables, fits within four pages.
+The audit checks labels, duplicates, missing values, and whether some fields can be calculated from other measurements. It uses a stratified 80/20 split and gradient boosting to see how removing or restoring feature groups changes ROC-AUC. The `clinical + age/sex` row in `outputs/audit_ablation.csv` is one of those comparisons. Its 57 columns are original fields. The optional neural-network configuration one-hot encodes sex, producing 58 inputs.
 
-## Manual D2L ZIP checklist
-
-- Include the notebook, `src/`, `scripts/download_data.py`, this README, `pyproject.toml`, `uv.lock`, and `.python-version`.
-- Include the completed full run directory with all three trained checkpoints, the fitted preprocessor, split indices, manifest, and evidence. The run directory is Git-ignored, so add it explicitly when creating the ZIP.
-- The provided Kaggle downloader supplies the dataset and verifies its checksum. The downloaded CSV is about 110 MB and is kept outside the ZIP. The rubric describes download links for datasets over 200 MB, so confirm that course staff accepts the Kaggle downloader for this file.
-- Submit the group report and individual reflections as their own PDFs.
+The audit writes its CSVs to `outputs/audit_*.csv`. You can run it independently of neural-network training and checkpoint replay.
 
 ## Attribution
 
-The baseline and tensor checks follow the conventions used in ENSF 519 Assignment 1. The training histories, validation workflow, and reporting follow Assignment 4. The model code uses PyTorch, preprocessing and metrics use scikit-learn, and figures use Matplotlib.
-
-The [denoising autoencoder paper](https://doi.org/10.1145/1390156.1390294) and [VIME](https://papers.neurips.cc/paper/2020/hash/7d97667a3e056acab9aaf653807b4a03-Abstract.html) motivate reconstruction and tabular corruption. [Olisah et al.](https://pubmed.ncbi.nlm.nih.gov/35429810/) provide diabetes preprocessing context on different datasets. The proposal cited the [Diabetes EDA 100% notebook](https://www.kaggle.com/code/lalit7881/diabetes-eda-100).
-
-OpenAI Codex assisted with the notebook, experiment code, and report draft. Verification used the Kaggle checksum, the full-data audit, smoke training, checkpoint replay, and report compilation.
+- The dataset comes from Kaggle. The proposal used the [Diabetes EDA 100% notebook](https://www.kaggle.com/code/lalit7881/diabetes-eda-100) for initial exploration.
+- [Vincent et al.](https://doi.org/10.1145/1390156.1390294), [VIME](https://papers.neurips.cc/paper/2020/hash/7d97667a3e056acab9aaf653807b4a03-Abstract.html), and the ENSF 519 Week 12 lecture motivated reconstruction pretraining and tabular corruption. [Olisah et al.](https://pubmed.ncbi.nlm.nih.gov/35429810/) provide context for diabetes classification and imputation.
+- The project follows ENSF 519 Assignment 1 for MLP and tensor-check conventions and Assignment 4 for validation and training histories. The group trained all classifiers from scratch using PyTorch. Preprocessing and metrics use scikit-learn, and plots use Matplotlib.
+- OpenAI Codex assisted with the notebook, experiment code, and report draft. Verification included the Kaggle checksum, the full-data audit, smoke training, checkpoint replay, and report compilation.
