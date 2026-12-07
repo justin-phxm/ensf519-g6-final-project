@@ -6,11 +6,7 @@
 \usepackage{capt-of}
 \usepackage[hidelinks]{hyperref}
 
-\IfFileExists{../outputs/final/training_curves.pdf}{%
-  \providecommand{\evidencedir}{../outputs/final}%
-}{%
-  \providecommand{\evidencedir}{../../final}%
-}
+\providecommand{\evidencedir}{.}
 
 \begin{document}
 \let\small\normalsize
@@ -160,7 +156,7 @@ This study compared a baseline MLP, a missingness-aware MLP, and a denoising aut
 \textbf{Josh Jipp.} Added the LaTeX report source from Overleaf and its IEEE template and supporting assets.
 
 \medskip
-\noindent\textbf{AI use and attribution.} OpenAI Codex assisted with project scaffolding, report drafting and editing, and review of the experiment code. The dataset and prior methods are cited above. The group checked the reported results and claims against the saved run artifacts.
+\noindent\textbf{AI use and attribution.} OpenAI Codex assisted with project scaffolding, report drafting and editing, figure generation, and review of the experiment code. The dataset and prior methods are cited above. The group checked the reported results and claims against the saved run artifacts.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
